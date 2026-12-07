@@ -140,6 +140,17 @@ at the end of this section.
 Verdict: **Option OK** / **Use stock** (name the failing check). The option is
 only an instrument: the entry zone, stop and targets are **on the underlying**.
 
+### Held options (every portfolio analysis)
+
+For every open option position, run the full price-action read on the
+**underlying stock** (trend vs 20/50-day averages, ATR, 20/60-day high/low,
+gaps, support/resistance, news) and state the call in underlying terms:
+hold while the underlying is above/below X, take profit at underlying Y,
+exit if the underlying closes through Z. Do not judge the trade by the
+option's own price chart. Add one secondary line from `get_option_quotes`:
+delta, theta/day, IV, breakeven at expiry and the underlying move (% and
+ATRs) needed to reach it, plus days to the 14-DTE exit.
+
 ## Short check (every bearish candidate)
 
 | Check | Pass |

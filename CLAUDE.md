@@ -151,6 +151,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | Momentum | Extended names are allowed when money flow confirms. Chase limit is **trigger + 1 ATR** (not 0.5). |
 | Volatility | High-ATR names (5-15%/day) are fine. Stop distance and $ risk must still be stated. |
 | Exits | Stop entered as a **GTC order** at fill (longs and shorts), take half at **2R**, trail the rest with no cap, 30-day time stop. Minimum reward:risk 1.5:1 for longs and shorts, **2:1 for options**. |
+| Options analysis | **Analyze the underlying, not the option.** For every option (held or proposed), trend, levels, stop, targets and news come from the underlying stock's price action (20/50-day averages, ATR, 20/60-day high/low, gaps, catalysts). The option's verdict (hold / take profit / exit) is tied to underlying levels ("exit the call if META closes below 600"). Option quote data (delta, theta, IV, breakeven) is a secondary line only. |
 | Winners | **Press winners, never losers.** A winner may be added to only at ≥ +1R with the stop at breakeven or better; adding to a loser (stock, option, ETF) is a tripwire. |
 | Recovery | Losses are recovered with clean trades **inside the limits**, never by sizing up. "Oversold" is not a signal: no buying a name that fails the rubric or its sector gate. |
 | Margin | Size from **equity**, never buying power. Under $25k the PDT rule applies: max 3 day trades per 5 business days. |

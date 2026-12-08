@@ -92,7 +92,8 @@ Notes:
 
 ## Entry style: two tranches (updated 2026-11-24)
 
-No breakouts or breakdowns (human rule). The old "wait for a rejection bar
+No breakout or breakdown entries on the break itself (human rule); a
+**break-and-retest** is allowed (see below). The old "wait for a rejection bar
 before any order" is replaced by two tranches so price that touches the zone
 does not run away without you:
 
@@ -103,6 +104,28 @@ does not run away without you:
 
 The stop is the same for the whole position and goes in as a GTC order the
 moment any part fills. If price never reaches the zone: no trade, no chasing.
+
+## Break-and-retest entries (added 2026-12-08, human rule)
+
+Breakouts and breakdowns are tradable **only on the retest**, never on the
+break itself. A retest is just a pullback to a new support (or a bounce into a
+new resistance), so it uses the same two-tranche entry.
+
+| Step | Long (breakout) | Short (breakdown) |
+|---|---|---|
+| **Level** | A resistance that capped price at least twice over 10+ sessions (range high, base top, prior high, 50d/200d average) | A support that held at least twice over 10+ sessions |
+| **Break** | A **daily close** above the level, ideally on volume ≥ 1.2× the 20-day average. Intraday pokes don't count. | A daily close below the level, same volume test |
+| **Retest** | Within 1-10 sessions price comes back to the level: zone = level to level + 0.5 ATR | Price bounces back up to the level: zone = level - 0.5 ATR to level |
+| **Held** | No daily close more than 0.25 ATR back below the level | No daily close more than 0.25 ATR back above the level |
+| **Entry** | Tranche A: resting DAY limit at level + 0.25 ATR. Tranche B: rejection bar (30-min bar into the zone that closes back above it) or at the level | Mirror |
+| **Already retested** | If the retest held and price has bounced, entry is allowed only within **1 ATR of the retest low** (chase rule). Further away = wait for the next pullback | Within 1 ATR of the retest high |
+| **Stop** | Below the retest low or 0.5-1 ATR below the level, inside the VIX regime's ATR band | Mirror |
+| **Dead idea** | A daily close back below the level (failed breakout) | A daily close back above the level |
+
+Never: buy-stop or sell-stop orders at the break, entries on the breakout day
+itself, or entries more than 1 ATR beyond the broken level. Every plan names
+the level, the breakout date and volume, the retest date (or "waiting for
+retest") and how many times the level capped price before.
 Within 0.5 ATR of the zone in a strong trend, the limit may sit at the zone's
 near edge.
 

@@ -87,7 +87,7 @@ Every candidate you pass forward carries a ready-to-use plan:
 
 | Field | Rule |
 |---|---|
-| **Entry style** | **Fade-the-bounce / buy-the-pullback only.** No breakout or breakdown triggers (human rule). Name the resistance or support zone, the dead-idea level, and the odds of reaching the zone in 1-5 sessions. **Two tranches (human rule 2026-11-24):** 50% as a resting limit inside the zone (no rejection bar needed), 50% on the rejection bar or at the zone's far edge. No touch = no trade |
+| **Entry style** | **Fade-the-bounce / buy-the-pullback, or break-and-retest.** No entries on the break itself (human rule). A breakout/breakdown qualifies only on the retest of the broken level (2026-12-08 rules in `policy/risk-limits.md`): name the level, how many times it capped price, the breakout date and volume, and the retest status (waiting / retesting now / retested and held, with distance from the retest low in ATR). Name the resistance or support zone, the dead-idea level, and the odds of reaching the zone in 1-5 sessions. **Two tranches (human rule 2026-11-24):** 50% as a resting limit inside the zone (no rejection bar needed), 50% on the rejection bar or at the zone's far edge. No touch = no trade |
 | **Entry zone** | A price range, not a single price. Long: from the trigger (or the pullback support) to at most trigger + 1 ATR. Short: from the breakdown trigger (or the failed-rally resistance) to at most trigger - 1 ATR |
 | **Stop** | The structural invalidation level. Long: below the base, pullback low or key moving average. Short: above the breakdown level, lower high or key moving average (1-3 ATR) |
 | **R per share** | Distance from the entry-zone midpoint to the stop, in $ and in ATRs |

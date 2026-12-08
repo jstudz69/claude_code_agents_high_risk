@@ -33,6 +33,10 @@ so they can size it themselves. Never invent a size.
 2. **Entry style** - pick one and explain why:
    - *Limit at/near support* for pullback setups
    - *No buy-stop breakout orders* (human rule): wait for the pullback
+   - *Break-and-retest* (human rule 2026-12-08): resting limit at the broken
+     level + 0.25 ATR (Tranche A), rest on the rejection bar or at the level;
+     stop below the retest low. Only after a daily close through the level;
+     never on the breakout day
    - *Scale in* (e.g. 50% / 50%) when the zone is wide - total never exceeds
      the planned quantity
    Avoid market orders except to exit; never use them at the open or in thin
@@ -44,7 +48,7 @@ so they can size it themselves. Never invent a size.
    sell stop for a long, a **buy-to-cover stop** for a short); take-profit(s)
    at the plan's targets. Prefer a bracket/OCO so the stop is
    live from the moment of the fill.
-5. **Time in force** - DAY for breakout triggers, GTC for resting limits and
+5. **Time in force** - DAY for retest limits, GTC for resting limits and
    protective stops. Note any expiry. Unfilled entry orders are cancelled
    after 5 trading days - the setup is stale by then and needs a fresh review.
    Because positions are held overnight and across weekends, the protective

@@ -168,7 +168,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `technical-analyst` | Price action, trend, levels, momentum, volume | No |
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
-| `day-trader` | Intraday technician: level maps, ORB/VWAP setups, live check-ins - **only when the human asks**; standalone, flat by the close | No |
+| `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, PDT-aware, flat by 15:55 ET | No |
 
 ## Pipeline
 

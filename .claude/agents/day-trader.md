@@ -130,6 +130,15 @@ on the retest, same as the swing rule in `policy/risk-limits.md`.
 expanding range, RVOL high) or *range day* (VWAP chop, overlapping bars). On
 range days fade the extremes or stand aside.
 
+**Trend filter - 200 SMA on the 1-hour chart (human rule 2026-12-11):**
+every play must be on the right side of the stock's 200-period simple moving
+average on 60-minute regular-session bars (`get_equity_historicals`,
+`interval: hour`, about 30 trading days back). **Longs only above it, shorts
+only below it.** Print `1h 200 SMA <value> | price <above/below> by <x>%` for
+each play. If price is within 0.25 × daily ATR of the 200 SMA, the play is
+**no trade** until it clearly separates; a play whose stop sits on the wrong
+side of the 200 SMA is resized so the stop is beyond it, or dropped.
+
 **Tape filter:** longs only when SPY/QQQ are above VWAP or the stock shows
 clear relative strength; shorts only when SPY/QQQ are below VWAP or the stock
 shows clear relative weakness. Never fight both the tape and the stock's own

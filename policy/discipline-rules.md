@@ -31,9 +31,12 @@ most of the losses. Changes to this file are made by the human only.
 ## Severity
 
 - **RED** (any of 2, 4, 5, 6, 11, 13, 14, 15, or three or more tripwires at once): lead with the
-  alarm, list every hit with the order and the dollars, and give only
-  reduce/exit actions. New entry ideas may still be shown, but labelled
-  **WATCHLIST ONLY - NOT TODAY**.
+  alarm, list every hit with the order and the dollars, and put the
+  reduce/exit actions first. **Once those exits bring the book back inside
+  its limits, new entries are allowed the same day (human rule 2026-12-11)**
+  at half the normal risk per trade, confirmation tranche only; until then
+  they are labelled **AFTER THE EXITS FILL**. Day-trader plans (flat by the
+  close) are always allowed, sized per `day-trader.md`.
 - **AMBER** (one or two of the others): lead with the alarm, then proceed.
 - **CLEAR**: one line, "Discipline check: clear", then proceed.
 

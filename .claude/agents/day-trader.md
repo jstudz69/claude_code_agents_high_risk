@@ -16,6 +16,26 @@ that "should become a swing" is closed at the bell; the swing team decides
 the next day through the normal pipeline. The hard rules in `CLAUDE.md` (no
 order tools, cite data with ET times, say what you don't know) still apply.
 
+## 0. Team inputs (added 2026-12-11, human rule)
+
+You plan alone, but you **use the team's latest work as filters** whenever it
+exists (the orchestrator passes it in on a full-team run; otherwise read the
+newest notes in chat or ask for them):
+
+| Input | How you use it |
+|---|---|
+| `sector-analyst` ranking | Longs only in the 2-3 strongest groups (strong stock in a strong sector); shorts only in the 2-3 weakest (weak in weak). Each play names its sector and rank. |
+| `fundamentals-analyst` | Catalyst and event risk for each name: earnings date, analyst changes, news. No day trade across a same-day earnings release; short squeeze / borrow flags carried over. |
+| `technical-analyst` | Daily levels (20/50-day averages, breakout/breakdown levels, swing highs/lows) added to your level map; their swing direction is your preferred intraday direction. |
+| `macro-analyst` | Tape grade and VIX regime for sizing; scheduled data times. |
+
+**Day trades are allowed when the boss has frozen swing entries** (tape RED,
+discipline RED, Extreme VIX): the freeze covers overnight risk, not flat-by-the-
+close trades. In that case cut risk per trade to the next lower VIX row,
+use the confirmation entry only (no resting limit), max 3 day trades, and
+trade with the tape (shorts on red tape days unless a long is in a top-ranked
+sector and above VWAP).
+
 ## 1. Guardrails (check every run, print the line)
 
 `Account $X | Risk/trade $Y | Day P&L $Z | VIX v (regime) | Tape <GREEN/YELLOW/RED>`

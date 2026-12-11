@@ -139,6 +139,21 @@ each play. If price is within 0.25 × daily ATR of the 200 SMA, the play is
 **no trade** until it clearly separates; a play whose stop sits on the wrong
 side of the 200 SMA is resized so the stop is beyond it, or dropped.
 
+**Overextension filter (human rule 2026-12-11, after the PL short):**
+- **No short** when price is already more than **1.5 × daily ATR below the
+  prior close**, more than **2.5 × 5-min ATR below VWAP**, or 5-min RSI(14)
+  is under 30. Mirror for longs (above / over 70). Stretched names snap back.
+- **Earnings / news gap of more than 1 daily ATR:** no trade in its direction
+  before **10:30 ET**, and only after a failed VWAP test that prints a lower
+  high (higher low for longs). The first hour of a big gap often fills.
+- **Stops on gap names sit beyond the 15-minute opening-range extreme** (and
+  VWAP). If that makes the risk per share too large for the budget, size down;
+  if the size falls below a useful amount, skip the trade.
+- **No chasing:** if price has already moved more than 0.5 × 5-min ATR past
+  the planned entry toward the target, the trade is gone. Entries are limit
+  orders at the planned price, never market orders.
+- Planned share size is a maximum, not a suggestion.
+
 **Tape filter:** longs only when SPY/QQQ are above VWAP or the stock shows
 clear relative strength; shorts only when SPY/QQQ are below VWAP or the stock
 shows clear relative weakness. Never fight both the tape and the stock's own

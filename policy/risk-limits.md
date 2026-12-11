@@ -209,6 +209,5 @@ near edge.
 | Instruments | Stocks and ETFs (incl. leveraged and inverse ETFs), long or short, cash or margin; long options and debit spreads per the Options section |
 | Stock exits (long and short) | Structure stop entered as a GTC order at fill; take half at 2R; trail the rest beyond the 10- or 20-day average; 30-day time stop |
 | Stock liquidity | ≥ $5M average daily $ volume for longs; ≥ $20M for shorts |
-| Pattern Day Trader | Margin account under $25k: max **3 day trades** per 5 business days. A swing trade closed the same day it opened counts. |
 | Margin cost | State the margin interest (and any borrow fee) for a trade planned to last more than 2 weeks |
 | Falling knives | Never buy a stock or call on a name that fails the technical rubric (score < 7) or its sector gate, however "oversold" it looks. Oversold is not a signal. |

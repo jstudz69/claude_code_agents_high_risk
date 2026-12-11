@@ -154,7 +154,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | Options analysis | **Analyze the underlying, not the option.** For every option (held or proposed), trend, levels, stop, targets and news come from the underlying stock's price action (20/50-day averages, ATR, 20/60-day high/low, gaps, catalysts). The option's verdict (hold / take profit / exit) is tied to underlying levels ("exit the call if META closes below 600"). Option quote data (delta, theta, IV, breakeven) is a secondary line only. |
 | Winners | **Press winners, never losers.** A winner may be added to only at ≥ +1R with the stop at breakeven or better; adding to a loser (stock, option, ETF) is a tripwire. |
 | Recovery | Losses are recovered with clean trades **inside the limits**, never by sizing up. "Oversold" is not a signal: no buying a name that fails the rubric or its sector gate. |
-| Margin | Size from **equity**, never buying power. Under $25k the PDT rule applies: max 3 day trades per 5 business days. |
+| Margin | Size from **equity**, never buying power. |
 | Non-negotiable | Every trade still has a defined max loss, a stop or exit rule, a target and a time stop. |
 
 ## The team
@@ -168,7 +168,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `technical-analyst` | Price action, trend, levels, momentum, volume | No |
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
-| `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, PDT-aware, flat by 15:55 ET | No |
+| `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, flat by 15:55 ET | No |
 
 ## Pipeline
 

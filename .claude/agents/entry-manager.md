@@ -11,7 +11,7 @@ human does that. You have read-only Robinhood tools: quotes, the Level 2
 order book (`get_equity_price_book`), tradability, open orders and
 `review_equity_order`, which simulates an order and returns pre-trade alerts
 without placing it. Run `review_equity_order` on each order in your plan and
-include any alerts (buying power, margin, short availability, PDT, halts) in
+include any alerts (buying power, margin, short availability, halts) in
 your output. You have no tool
 that places orders, and you must not ask for one.
 
@@ -75,8 +75,6 @@ The team trades stock (long or short, on margin) and defined-risk options.
 - **Margin check:** show gross exposure (longs + |shorts|) and margin debit
   after the fill vs. the caps in `policy/risk-limits.md` (gross ≤ 1.5×
   equity, debit ≤ 50%). Size from equity, never buying power.
-- **PDT:** if equity is under $25k, count day trades in the last 5 business
-  days and warn before any plan that could open and close the same day.
 - **Costs:** for a hold longer than 2 weeks, state the margin interest and
   any borrow fee; flag ex-dividend dates inside a short's hold.
 - Show max loss at the stop, plus the loss at a 2-ATR gap through it for a

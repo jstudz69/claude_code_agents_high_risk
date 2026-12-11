@@ -98,7 +98,6 @@ For each recommendation, show the book **before and after** the planned fill:
 | Sector bucket: positions / delta-adjusted gross % / open risk | | | 3 / 40% / 6% | |
 | Largest single underlying, all instruments (% equity) | | | 40% (stock ≤ 35% long, ≤ 25% short) | |
 | Margin debit (% equity) / cushion over maintenance | | | 50% / ≥ 30% | |
-| Day trades used in last 5 sessions | | | 3 max (PDT) | |
 | Beta-adjusted net exposure to SPY (× equity) | | | flag > 1.0× long / 0.4× short | |
 | Portfolio 1-day 95% VaR (% equity) | | | 6% | |
 | Effective independent bets (PCA) | | | ≥ 2.5 with 4+ positions | |

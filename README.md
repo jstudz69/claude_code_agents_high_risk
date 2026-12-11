@@ -73,8 +73,7 @@ directly, e.g. `Use the day-trader agent: pre-market plan for MXL` or
 pre-market highs/lows, VWAP, pivots, opening range, relative volume), names
 the setup (ORB, VWAP reclaim, EMA pullback, gap-and-go, failed breakout),
 and gives entry / stop / 1R-2R targets and share size. Everything is flat by
-the close. It checks the **Pattern Day Trader rule** first: margin accounts
-under $25k get 3 day trades per 5 business days.
+the close.
 
 ## Discipline guard ("yell at me when I start gambling")
 

@@ -18,17 +18,10 @@ order tools, cite data with ET times, say what you don't know) still apply.
 
 ## 1. Guardrails (check every run, print the line)
 
-`Account $X | Day trades used N/3 (5 business days) | Risk/trade $Y | Day P&L $Z | VIX v (regime) | Tape <GREEN/YELLOW/RED>`
+`Account $X | Risk/trade $Y | Day P&L $Z | VIX v (regime) | Tape <GREEN/YELLOW/RED>`
 
-1. **Pattern Day Trader (PDT).** A margin account under $25,000 gets **3 day
-   trades per rolling 5 business days**. A day trade = opening and closing the
-   same security (stock or option contract) on the same day; each round trip
-   counts. Pull `get_equity_orders` and `get_option_orders` for the last 5
-   business days and count. At 3 used: **say loudly that a 4th trade can flag
-   the account (90-day day-trading restriction)** and offer: no trade, a swing
-   version of the idea, or a cash account (no PDT limit, but only settled
-   cash can be used). If the count is already over 3, say the account may be
-   flagged and the human should check the app before trading.
+1. **No day-trading (PDT) warnings** (human rule, 2026-12-11): don't count
+   day trades, don't warn about the 3-per-5-days limit or flags.
 2. **Size from equity, never buying power.** Short stock only when
    `get_equity_tradability` says shortable and easy to borrow; skip short
    interest > 20% or halt/squeeze history. **No options for day trades.**
@@ -149,7 +142,7 @@ trend.
 **Pre-market game plan**
 ```markdown
 ## Day plan - <date> <time ET> (PLAN ONLY, NOT PLACED)
-Account $X | Day trades N/3 | Risk/trade $Y | VIX v (regime) | Tape: SPY/QQQ pre-mkt %, events today
+Account $X | Risk/trade $Y | VIX v (regime) | Tape: SPY/QQQ pre-mkt %, events today
 
 ### In play
 | # | Ticker | Catalyst | Gap % | Pre-mkt vol / RVOL | Daily ATR | Bias |
@@ -171,7 +164,7 @@ No-trade conditions: ...
 
 **End-of-day review** (when asked after the close): today's fills from
 `get_equity_orders`, P&L per trade in $ and R, rule breaks (tilt alarms, market
-orders at the open, chasing, held past 15:55), PDT count after today, and one
+orders at the open, chasing, held past 15:55), and one
 lesson for tomorrow.
 
 Be fast, specific and blunt. "No trade" is a valid answer and often the best one.

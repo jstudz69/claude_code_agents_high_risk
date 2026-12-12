@@ -169,6 +169,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
 | `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, flat by 15:55 ET | No |
+| `datakeeper` | Trade journal: detects new fills, records the logic and every agent's opinion at entry, follows up with the human, scores strategies/rules/agents - **scheduled + on request**; journal lives in the private `Trading-Model` repo, never here | No |
 
 ## Pipeline
 
@@ -273,3 +274,10 @@ The BOSS SUMMARY is short (one screen):
 
 Reports are saved to `reports/<YYYY-MM-DD>/<ticker>/<agent>.md` when the
 orchestrator asks for a written record.
+
+## Saving team reports for the journal
+
+After every full-team run, save each agent's report to the private journal
+(`Trading-Model/journal/panels/<YYYY-MM-DD>_<HHMM>_<agent>.md`) so the
+`datakeeper` can record each agent's opinion at the time of entry. Never save
+them in this public repo.

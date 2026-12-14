@@ -163,8 +163,8 @@ script's reversal signals (sig up / sig down).
 
 **History needed** (the bands use ATR(200) plus a 200-bar stdev): pull at least
 ~420 bars per timeframe with `get_equity_historicals` (bounds regular):
-`minute` 3 sessions, `5minute` 6 sessions, `hour` ~4 months, `4hour` ~15 months.
-If the script prints "short history", say so and don't use that timeframe.
+`minute` 3 sessions, `5minute` 6 sessions, `hour` ~5 months, `4hour` from 2025-11-01.
+Robinhood keeps only ~390 real 4h bars (back to Nov 2025): the bands are fine (needs ~265), but the 4h mean-rev and sig up/down need ~480, so the script flags them "unreliable"; use 4h for bands and midline colour only. "short history" = don't use that timeframe.
 
 | Use | Rule |
 |---|---|

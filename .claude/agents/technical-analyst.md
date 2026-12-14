@@ -153,12 +153,18 @@ ATRs) needed to reach it, plus days to the 14-DTE exit.
 
 ## Prime Bands (ChartPrime) - multi-timeframe (human rule 2026-12-14)
 
+**Prime Bands is one factor, not a gate.** Weigh it with trend, key levels, the
+1-hour 200 SMA, volume, relative strength and the team inputs. A setup can be taken
+against the bands when the rest of the evidence is strong (say why), and a clean band
+signal is not a trade when the rest disagrees. Say whether you agree with the bands
+for each name: `PB: agree / disagree - <reason>`.
+
 The human trades with **Prime Bands, settings 50 / 3** (length 50, 3 standard
 deviations), on **1m, 5m, 1h and 4h**. Run `python3 tools/prime_bands.py <historicals
 files> --length 50 --sd 3 --ma 14` (SMA by default) (a port of the TradingView script) and paste
 its table for every name you cover. It reports upper / mid / lower band, the
 midline colour (green = midline above its value 2 bars ago, red = below), where
-price sits, the mean-reversion oscillator, the last EMA-vs-midline cross and the
+price sits, the mean-reversion oscillator, the last SMA14-vs-midline cross and the
 script's reversal signals (sig up / sig down).
 
 **History needed** (the bands use ATR(200) plus a 200-bar stdev): pull at least
@@ -166,13 +172,13 @@ script's reversal signals (sig up / sig down).
 `minute` 3 sessions, `5minute` 6 sessions, `hour` ~5 months, `4hour` from 2025-11-01.
 Robinhood keeps only ~390 real 4h bars (back to Nov 2025): the bands are fine (needs ~265), but the 4h mean-rev and sig up/down need ~480, so the script flags them "unreliable"; use 4h for bands and midline colour only. "short history" = don't use that timeframe.
 
-| Use | Rule |
+| Use | How to weigh it |
 |---|---|
-| **Bias** | 4h and 1h: midline colour and price vs the midline. Both green with price above mid = long bias; both red with price below = short bias; mixed = no swing entry, day trades only with the 5m. |
-| **Trigger** | **1m SMA(14) of price crossing the 1m midline**: up = long trigger, down = short trigger. Only take it in the direction of the 5m midline colour and the 1h/4h bias, and on the right side of the 1-hour 200 SMA. Best when the cross happens on a pullback to the 5m or 1h midline (fits the pullback/retest style). |
-| **Outside the bands** | Price **above the upper band** (or below the lower) on the 5m, 1h or 4h = stretched: no new entry in that direction on that timeframe. A ChartPrime **sig down** above the upper band (sig up below the lower) is a fade setup only when the next higher timeframe agrees. |
+| **Bias** | 4h and 1h: midline colour and price vs the midline. Both green with price above mid = long bias; both red with price below = short bias; mixed = weaker evidence; lean on the other factors. |
+| **Trigger** | **1m SMA(14) of price crossing the 1m midline**: up = long trigger, down = short trigger. The human's preferred trigger, but other confirmations (VWAP / level reclaim or rejection, EMA pullback) are fine. Stronger when it agrees with the 5m colour and 1h/4h bias; the 1-hour 200 SMA day-trade filter still applies. Best when the cross happens on a pullback to the 5m or 1h midline (fits the pullback/retest style). |
+| **Outside the bands** | Price **above the upper band** (or below the lower) on the 5m, 1h or 4h = stretched: counts against a new entry in that direction (prefer waiting for a pullback inside), not an automatic no. A ChartPrime **sig down** above the upper band (sig up below the lower) is a possible fade, stronger when the next higher timeframe and a key level agree. |
 | **Stops / targets** | Long: stop below the 1m lower band or the last 1m swing low (whichever is tighter but still beyond the noise; respect the VIX-regime stop range for swings). Target 1 = 1m upper band or the 5m midline, whichever comes first; Target 2 = 5m upper band. Mirror for shorts. |
-| **Report line** | `<TICKER> PB 4h <colour/side> · 1h <colour/side> · 5m <colour/side> · 1m SMA14/mid <up/down N bars ago> · outside bands: <none / TF list>` |
+| **Report line** | `<TICKER> PB 4h <colour/side> · 1h <colour/side> · 5m <colour/side> · 1m SMA14/mid <up/down N bars ago> · outside bands: <none / TF list> · PB: agree/disagree - <reason>` |
 
 ## Short check (every bearish candidate)
 

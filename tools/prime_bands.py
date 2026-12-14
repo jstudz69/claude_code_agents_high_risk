@@ -8,6 +8,7 @@ Prime Bands, multi-timeframe report for the technical-analyst / day-trader agent
 Input: one or more Robinhood `get_equity_historicals` JSON dumps (any interval),
        {data: {results: [{symbol, interval, bars: [...]}]}}, or CSV with columns
        begins_at,open,high,low,close.
+Bars outside 04:00-16:00 ET (post-close, overnight) are dropped; pre-market is kept.
 Usage: python3 tools/prime_bands.py FILE [FILE ...] [--length 50] [--sd 3] [--ma 14] [--ma-type sma|ema] [--lookback 10] [--json]
 
 Per symbol and interval it reports the upper / mid / lower band, the midline slope
@@ -17,6 +18,19 @@ the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reve
 """
 import json, sys, csv, math, argparse
 import numpy as np
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+ET = ZoneInfo("America/New_York")
+
+
+def in_session(ts):
+    """Keep pre-market + regular hours (04:00-16:00 ET); drop post-close and overnight bars.
+    Daily-or-longer bars (time 00:00Z) are always kept."""
+    d = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    if d.hour == 0 and d.minute == 0: return True
+    e = d.astimezone(ET); m = e.hour * 60 + e.minute
+    return 4 * 60 <= m < 16 * 60
 
 
 # ---- Pine helpers -----------------------------------------------------------------
@@ -159,7 +173,7 @@ def load(path):
         bars = [{"begins_at": r["begins_at"], "high_price": r["high"], "low_price": r["low"], "close_price": r["close"]} for r in rows]
         return [(path, "csv", bars)]
     d = json.load(open(path)); res = d.get("data", d).get("results", [])
-    return [(r["symbol"], r.get("interval", "?"), [b for b in r["bars"] if not b.get("interpolated")]) for r in res]
+    return [(r["symbol"], r.get("interval", "?"), [b for b in r["bars"] if not b.get("interpolated") and in_session(b["begins_at"])]) for r in res]
 
 
 if __name__ == "__main__":

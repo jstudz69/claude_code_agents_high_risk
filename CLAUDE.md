@@ -247,13 +247,13 @@ The BOSS SUMMARY is short (one screen):
   read-only tools listed in its `tools:` line.
 - **Web search / fetch** fills gaps: macro releases, news, commentary and
   anything Robinhood doesn't cover. Prefer primary sources.
-- **Stocks: regular-hours bars only** (human rule 2026-12-14). Use
-  `bounds: regular` (09:30-16:00 ET) for every signal, level, indicator,
-  midline/MA cross and backtest. **Ignore the overnight (24-hour) and
-  post-close sessions**: they are thin and don't set the open or close. The
-  only exception is the day-trader's pre-market scan, which may use pre-market
-  (04:00-09:30 ET) prints for gap size, in-play volume and the pre-market
-  high/low - never for indicators or triggers.
+- **Stocks: pre-market + regular hours only (04:00-16:00 ET)** (human rule
+  2026-12-14). Pre-market is real movement and counts for signals, levels,
+  gaps and crosses. **Ignore post-close (16:00-20:00) and overnight
+  (20:00-04:00) prints**: thin, and they don't set the open or close. Pull
+  `bounds: extended` and drop bars at or after 16:00 ET (`tools/prime_bands.py`
+  does this), or `bounds: regular` when pre-market isn't needed. Never use
+  `24_5` / `24_7` for stocks.
 - Robinhood data is **never** a reason to call an order tool. No agent has one.
 - Keep account details (balance, positions, account number) out of files
   saved to this repo; it is **public**. In saved reports, express exposure as a

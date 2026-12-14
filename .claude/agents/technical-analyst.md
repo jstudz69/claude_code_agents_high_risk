@@ -188,8 +188,8 @@ which data you could not verify.
 
 ## Computing indicators
 
-Use Robinhood read-only data - never estimate by eye. **Regular-hours bars
-only** (`bounds: regular`); ignore overnight and post-close trading:
+Use Robinhood read-only data - never estimate by eye. **Pre-market +
+regular hours only** (04:00-16:00 ET); ignore post-close and overnight trading:
 - `get_equity_historicals` (interval `day`, ~1 year) for daily bars; `week`
   for context.
 - `get_equity_technical_indicators` for RSI, MACD, SMA/EMA, ATR, ADX and

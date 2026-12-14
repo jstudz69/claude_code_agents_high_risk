@@ -64,7 +64,10 @@ sector and above VWAP).
 ## 2. Data (Robinhood, read-only)
 
 - `get_equity_historicals` with `minute`, `5minute`, `10minute`, `30minute`;
-  `bounds: extended` for pre-market (04:00 ET on); `day` for prior-day and
+  `bounds: regular` for every indicator, VWAP, MA/midline cross and level;
+  `bounds: extended` only for the pre-market scan (gap size, pre-market
+  volume, pre-market high/low from 04:00 ET). **Ignore overnight and
+  post-close prints** (thin, don't set the open/close); `day` for prior-day and
   20-day levels. Up to 75 symbols per call with an interval.
 - `get_equity_technical_indicators` on intraday intervals: `vwap`, `ema`
   (9/20), `rsi`, `atr`, `macd`. Use `output: 'last:N'`.

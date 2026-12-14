@@ -155,7 +155,7 @@ ATRs) needed to reach it, plus days to the 14-DTE exit.
 
 The human trades with **Prime Bands, settings 50 / 3** (length 50, 3 standard
 deviations), on **1m, 5m, 1h and 4h**. Run `python3 tools/prime_bands.py <historicals
-files> --length 50 --sd 3 --ema 9` (a port of the TradingView script) and paste
+files> --length 50 --sd 3 --ma 14` (SMA by default) (a port of the TradingView script) and paste
 its table for every name you cover. It reports upper / mid / lower band, the
 midline colour (green = midline above its value 2 bars ago, red = below), where
 price sits, the mean-reversion oscillator, the last EMA-vs-midline cross and the
@@ -169,10 +169,10 @@ Robinhood keeps only ~390 real 4h bars (back to Nov 2025): the bands are fine (n
 | Use | Rule |
 |---|---|
 | **Bias** | 4h and 1h: midline colour and price vs the midline. Both green with price above mid = long bias; both red with price below = short bias; mixed = no swing entry, day trades only with the 5m. |
-| **Trigger** | **1m EMA(9) crossing the 1m midline**: up = long trigger, down = short trigger. Only take it in the direction of the 5m midline colour and the 1h/4h bias, and on the right side of the 1-hour 200 SMA. Best when the cross happens on a pullback to the 5m or 1h midline (fits the pullback/retest style). |
+| **Trigger** | **1m SMA(14) of price crossing the 1m midline**: up = long trigger, down = short trigger. Only take it in the direction of the 5m midline colour and the 1h/4h bias, and on the right side of the 1-hour 200 SMA. Best when the cross happens on a pullback to the 5m or 1h midline (fits the pullback/retest style). |
 | **Outside the bands** | Price **above the upper band** (or below the lower) on the 5m, 1h or 4h = stretched: no new entry in that direction on that timeframe. A ChartPrime **sig down** above the upper band (sig up below the lower) is a fade setup only when the next higher timeframe agrees. |
 | **Stops / targets** | Long: stop below the 1m lower band or the last 1m swing low (whichever is tighter but still beyond the noise; respect the VIX-regime stop range for swings). Target 1 = 1m upper band or the 5m midline, whichever comes first; Target 2 = 5m upper band. Mirror for shorts. |
-| **Report line** | `<TICKER> PB 4h <colour/side> · 1h <colour/side> · 5m <colour/side> · 1m EMA/mid <up/down N bars ago> · outside bands: <none / TF list>` |
+| **Report line** | `<TICKER> PB 4h <colour/side> · 1h <colour/side> · 5m <colour/side> · 1m SMA14/mid <up/down N bars ago> · outside bands: <none / TF list>` |
 
 ## Short check (every bearish candidate)
 

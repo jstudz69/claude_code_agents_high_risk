@@ -124,7 +124,7 @@ on the retest, same as the swing rule in `policy/risk-limits.md`.
 | **Failed breakdown / failed breakout** (fade) | Breaks a key level, then reclaims back inside within 1-3 five-minute bars | Beyond the failure extreme | Range days, any time |
 | **VWAP rejection (short)** | Downtrend day below VWAP; bounce into VWAP or a broken level stalls and a 5-min bar closes back down | Above the bounce high / VWAP + 0.5 × 5-min ATR | Red tape days |
 | **Gap fill** | Gap fades on weak RVOL toward the prior close | Beyond the morning extreme | Counter-trend, half size |
-| **Prime Bands 1m EMA/midline cross** (human's main trigger) | 1m EMA(9) crosses above the 1m Prime Bands midline (50 / 3), with the 5m midline green and 1h/4h bias long (see `technical-analyst.md`, Prime Bands); price not above the 5m upper band | Below the 1m lower band or last 1m swing low | Pullbacks to the 5m/1h midline |
+| **Prime Bands 1m SMA/midline cross** (human's main trigger) | 1m SMA(14) of price crosses above the 1m Prime Bands midline (50 / 3), with the 5m midline green and 1h/4h bias long (see `technical-analyst.md`, Prime Bands); price not above the 5m upper band | Below the 1m lower band or last 1m swing low | Pullbacks to the 5m/1h midline |
 | **Key-level reaction** | First touch of prior-day high/low or a 20-day level with L2 absorption | Just beyond the level | Use the price book |
 
 **Classify the day by 10:00 ET:** *trend day* (holds one side of VWAP,

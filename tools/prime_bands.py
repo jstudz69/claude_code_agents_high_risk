@@ -8,12 +8,12 @@ Prime Bands, multi-timeframe report for the technical-analyst / day-trader agent
 Input: one or more Robinhood `get_equity_historicals` JSON dumps (any interval),
        {data: {results: [{symbol, interval, bars: [...]}]}}, or CSV with columns
        begins_at,open,high,low,close.
-Usage: python3 tools/prime_bands.py FILE [FILE ...] [--length 50] [--sd 3] [--ema 9] [--lookback 10] [--json]
+Usage: python3 tools/prime_bands.py FILE [FILE ...] [--length 50] [--sd 3] [--ma 14] [--ma-type sma|ema] [--lookback 10] [--json]
 
 Per symbol and interval it reports the upper / mid / lower band, the midline slope
 colour (green = mid above its value 2 bars ago, red = below), where price sits
 (above upper / upper half / lower half / below lower), the mean-reversion oscillator,
-the last EMA-vs-midline cross and the last ChartPrime reversal signals.
+the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reversal signals.
 """
 import json, sys, csv, math, argparse
 import numpy as np
@@ -132,7 +132,7 @@ def analyse(sym, interval, bars, args):
     h = np.array([float(b["high_price"]) for b in bars]); l = np.array([float(b["low_price"]) for b in bars])
     c = np.array([float(b["close_price"]) for b in bars])
     up, mid, lo, col, sdn, sup, mr = prime_bands(h, l, c, args.length, args.sd)
-    e = ema(c, args.ema)
+    e = sma(c, args.ma) if args.ma_type == "sma" else ema(c, args.ma)
     i = len(c) - 1
     warm_bands = 200 + args.length + 15  # ATR(200) + rolling window + SMA(15)
     warm_mr = warm_bands + 200 + 15      # + stdev(200) + HMA(15) for the oscillator / signals
@@ -147,8 +147,8 @@ def analyse(sym, interval, bars, args):
     return {"symbol": sym, "interval": interval, "bars": len(c), "warm": len(c) >= warm_bands, "warm_mr": len(c) >= warm_mr, "time": t[-1],
             "close": round(c[i], 4), "upper": round(up[i], 4), "mid": round(mid[i], 4), "lower": round(lo[i], 4),
             "mid_colour": col[i], "position": pos, "mean_rev": None if np.isnan(mr[i]) else round(float(mr[i]), 2), "gauge": gauge,
-            f"ema{args.ema}": round(e[i], 4), "ema_vs_mid": "above" if e[i] > mid[i] else "below",
-            "ema_mid_cross": ed, "ema_cross_bars_ago": eago, "ema_cross_time": t[ei] if ei else None,
+            f"{args.ma_type}{args.ma}": round(e[i], 4), "ma_vs_mid": "above" if e[i] > mid[i] else "below",
+            "ma_mid_cross": ed, "ma_cross_bars_ago": eago, "ma_cross_time": t[ei] if ei else None,
             "price_mid_cross": pd, "price_cross_bars_ago": pago,
             "sig_up_bars_ago": lu, "sig_down_bars_ago": ld}
 
@@ -165,17 +165,18 @@ def load(path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+"); ap.add_argument("--length", type=int, default=50)
-    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ema", type=int, default=9)
+    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=14)
+    ap.add_argument("--ma-type", choices=["sma", "ema"], default="sma")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     out = [analyse(s, iv, b, args) for f in args.files for s, iv, b in load(f) if len(b) > args.length + 20]
     if args.json:
         print(json.dumps(out, indent=1)); sys.exit()
-    print(f"Prime Bands (length {args.length}, {args.sd} SD, EMA {args.ema})")
-    print("| Symbol | TF | Close | Upper | Mid (colour) | Lower | Position | MeanRev (gauge) | EMA vs mid | Last EMA/mid cross | Sig up / down (bars ago) |")
+    print(f"Prime Bands (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma})")
+    print("| Symbol | TF | Close | Upper | Mid (colour) | Lower | Position | MeanRev (gauge) | MA vs mid | Last MA/mid cross | Sig up / down (bars ago) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in out:
-        cross = f'{r["ema_mid_cross"]} {r["ema_cross_bars_ago"]} bars ago' if r["ema_mid_cross"] else "-"
+        cross = f'{r["ma_mid_cross"]} {r["ma_cross_bars_ago"]} bars ago' if r["ma_mid_cross"] else "-"
         warn = "" if r["warm_mr"] else " (mean-rev/signals unreliable)" if r["warm"] else " (short history)"
         print(f'| {r["symbol"]} | {r["interval"]}{warn} | {r["close"]} | {r["upper"]} | {r["mid"]} ({r["mid_colour"]}) | {r["lower"]} | '
-              f'{r["position"]} | {r["mean_rev"]} ({r["gauge"]}) | {r["ema_vs_mid"]} | {cross} | {r["sig_up_bars_ago"]} / {r["sig_down_bars_ago"]} |')
+              f'{r["position"]} | {r["mean_rev"]} ({r["gauge"]}) | {r["ma_vs_mid"]} | {cross} | {r["sig_up_bars_ago"]} / {r["sig_down_bars_ago"]} |')

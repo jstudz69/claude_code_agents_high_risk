@@ -136,6 +136,8 @@ def analyse(sym, interval, bars, args):
     i = len(c) - 1
     warm_bands = 200 + args.length + 15  # ATR(200) + rolling window + SMA(15)
     warm_mr = warm_bands + 200 + 15      # + stdev(200) + HMA(15) for the oscillator / signals
+    hl2 = (h[i] + l[i]) / 2  # side-table gauge, -4..+4 (hl2 outside the bands pins it to +/-4)
+    gauge = 4 if hl2 > up[i] else -4 if hl2 < lo[i] else (None if np.isnan(mr[i]) else int(round(float(mr[i]))))
     pos = ("ABOVE upper" if c[i] > up[i] else "BELOW lower" if c[i] < lo[i]
            else "upper half" if c[i] >= mid[i] else "lower half")
     ed, eago, ei = last_cross(e, mid)
@@ -144,7 +146,7 @@ def analyse(sym, interval, bars, args):
     ld = next((len(c) - 1 - k for k in range(i, -1, -1) if sdn[k]), None)
     return {"symbol": sym, "interval": interval, "bars": len(c), "warm": len(c) >= warm_bands, "warm_mr": len(c) >= warm_mr, "time": t[-1],
             "close": round(c[i], 4), "upper": round(up[i], 4), "mid": round(mid[i], 4), "lower": round(lo[i], 4),
-            "mid_colour": col[i], "position": pos, "mean_rev": None if np.isnan(mr[i]) else round(float(mr[i]), 2),
+            "mid_colour": col[i], "position": pos, "mean_rev": None if np.isnan(mr[i]) else round(float(mr[i]), 2), "gauge": gauge,
             f"ema{args.ema}": round(e[i], 4), "ema_vs_mid": "above" if e[i] > mid[i] else "below",
             "ema_mid_cross": ed, "ema_cross_bars_ago": eago, "ema_cross_time": t[ei] if ei else None,
             "price_mid_cross": pd, "price_cross_bars_ago": pago,
@@ -170,10 +172,10 @@ if __name__ == "__main__":
     if args.json:
         print(json.dumps(out, indent=1)); sys.exit()
     print(f"Prime Bands (length {args.length}, {args.sd} SD, EMA {args.ema})")
-    print("| Symbol | TF | Close | Upper | Mid (colour) | Lower | Position | MeanRev | EMA vs mid | Last EMA/mid cross | Sig up / down (bars ago) |")
+    print("| Symbol | TF | Close | Upper | Mid (colour) | Lower | Position | MeanRev (gauge) | EMA vs mid | Last EMA/mid cross | Sig up / down (bars ago) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in out:
         cross = f'{r["ema_mid_cross"]} {r["ema_cross_bars_ago"]} bars ago' if r["ema_mid_cross"] else "-"
         warn = "" if r["warm_mr"] else " (mean-rev/signals unreliable)" if r["warm"] else " (short history)"
         print(f'| {r["symbol"]} | {r["interval"]}{warn} | {r["close"]} | {r["upper"]} | {r["mid"]} ({r["mid_colour"]}) | {r["lower"]} | '
-              f'{r["position"]} | {r["mean_rev"]} | {r["ema_vs_mid"]} | {cross} | {r["sig_up_bars_ago"]} / {r["sig_down_bars_ago"]} |')
+              f'{r["position"]} | {r["mean_rev"]} ({r["gauge"]}) | {r["ema_vs_mid"]} | {cross} | {r["sig_up_bars_ago"]} / {r["sig_down_bars_ago"]} |')

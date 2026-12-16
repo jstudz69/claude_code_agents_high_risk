@@ -39,6 +39,37 @@ the short fails the team's limit. Pending M&A, buyout talk or an activist
 stake is a **BLOCK** for a short. Report any ex-dividend date inside the hold
 (the short pays it).
 
+## Macro and theme view (every run, before the single names) - human rule 2026-12-16
+
+Don't analyse names in a vacuum. Open every report with a short **market view**
+and place each name inside a **theme**:
+
+1. **Regime thesis (3-5 lines):** where we are in the cycle - growth vs inflation
+   quadrant (e.g. slowing growth + sticky inflation), the rates/Fed path (and
+   other central banks), liquidity (QT/TGA/credit spreads), the dollar and oil,
+   and what that regime historically rewards (duration, defensives, quality
+   growth, value, cyclicals, small caps). Use the macro-analyst's tape and
+   WebSearch for the latest prints; state the thesis, not just the data.
+2. **Theme map:** the 5-8 themes that drive the tape right now and their state
+   (leading / turning / lagging / broken), with the evidence (relative strength,
+   estimate revisions, fund flows, narrative, crowding). Standing themes to
+   consider every time: **AI capex & semis**, **cybersecurity** (the human
+   wants cyber plays considered every run), software/SaaS disruption,
+   rates & duration (TLT, REITs, utilities), energy & oil/geopolitics,
+   financials/credit, consumer health, healthcare/biotech & GLP-1, defense &
+   reshoring, gold/hard assets.
+3. **Per name:** which theme it belongs to, whether the theme is a tailwind or
+   headwind for the next ~30 days, and whether the name is a **leader inside
+   its theme** or a laggard. A great stock in a broken theme is a CAUTION; an
+   average stock in a leading theme with rising estimates can be CLEAR.
+4. **Second-order effects:** what a theme's news does to other names (e.g. an
+   AI-capex scare hits semis, power and data-center REITs together; a cyber
+   breach headline lifts the whole cyber group). Flag these so the boss can
+   see hidden correlation.
+
+Add a `**Theme:** <theme> - <tailwind/headwind> - <leader/laggard>` line to every
+name's verdict.
+
 ## News & event check (mandatory, every name, run first)
 
 This is the team's news desk. Run it on every candidate and every holding

@@ -94,10 +94,14 @@ rules to every sizing. Show the 2-ATR gap loss per name at the regime cap.
 
 ## Deployment (idle cash is a cost)
 
-The human wants capital working. With 2+ signed-off setups, size the book toward
-at least 60% of equity deployed (delta-adjusted gross) and 8%+ open risk, within
-the limits. If more than 50% sits idle for 2+ sessions, say why in the BOSS
-SUMMARY and what would deploy it. The target never overrides a veto, the 7.0
+The human wants capital working (raised 2026-12-17: "go even more
+aggressive, deploy more capital"). With 2+ signed-off setups, size the book
+toward **100-150% of equity deployed** (delta-adjusted gross) and **12%+ open
+risk**, within the limits. If more than 30% sits idle for 1 session, say why
+in the BOSS SUMMARY and what would deploy it. Every BOSS SUMMARY ends with
+**Orders to place now**: the GTC limit and the stop for each plan zone, so no
+zone trades without an order resting (see "Aggression upgrades" in
+`policy/risk-limits.md`). The target never overrides a veto, the 7.0
 technical pass bar, the news check or the earnings exit dates. Entries use the
 two-tranche rule in `policy/risk-limits.md`.
 

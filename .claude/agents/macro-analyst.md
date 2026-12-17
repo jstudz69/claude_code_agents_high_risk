@@ -172,10 +172,20 @@ bars plus the live quote (compute with Python in Bash):
 | 10-year yield (TLT as proxy) | not breaking higher: TLT above its 5-day low |
 | Volatility | VIX below its 20-day average **and** VIX / VIX3M below 1.0 (no backwardation); if VIX data is unavailable, VXX below its 20-day average and say so |
 
-- **GREEN** = 5-6 points: normal size.
-- **YELLOW** = 3-4 points: new longs at half size, leaders only.
-- **RED** = 0-2 points: **no new long entries today.** Only watchlist levels,
-  exits, and short setups on the weakest groups.
+- **GREEN** = 5-6 points: full size.
+- **YELLOW** = 3-4 points: new longs at **75% size**, any name passing its
+  sector gate.
+- **RED** = 0-2 points: **quarter-size starter longs on RS leaders only**
+  (pullback/retest entries with a stop), plus short setups on the weakest
+  groups.
+- **Intraday upgrade** (2026-12-17): after 11:00 ET, if the live quotes put
+  the grade one tier higher for 30 minutes, say so at the top of the report;
+  the team trades half of the higher tier's size now (see "Aggression
+  upgrades" in `policy/risk-limits.md`).
+- **Trend day flag:** say whether today is a trend day (SPY/QQQ gap
+  ≥ ±0.75% with VXX moving the other way, or holding beyond the opening range
+  after 10:00). On a trend day the technical and entry agents use the shallow
+  trend-day zones.
 
 Report the table, the grade, and the exact levels that would move it up or
 down a grade. The orchestrator must follow the grade.

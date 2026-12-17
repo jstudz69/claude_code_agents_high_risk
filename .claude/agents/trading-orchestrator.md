@@ -41,9 +41,11 @@ every final answer.
    and `technical-analyst` together. Give each the macro and sector summaries
    as context.
 5. **Synthesize.** Write the thesis:
-   - **Tape grade** from the macro analyst: on **RED**, propose no new long
-     entries (watchlist levels only); on **YELLOW**, half size and leaders
-     only. **Sector check** from the sector analyst: drop any long whose
+   - **Tape grade** from the macro analyst: on **RED**, quarter-size starter
+     longs on RS leaders only (plus shorts); on **YELLOW**, 75% size; on an
+     **intraday upgrade**, half of the higher tier's size now. On a **trend
+     day**, use the shallow trend-day zones (`policy/risk-limits.md`,
+     "Aggression upgrades"). **Sector check** from the sector analyst: drop any long whose
      sector ETF fails.
    - **Entry plan** from the technical analyst: use its entry zone, stop, R
      and earnings exit-by. For a short, respect its **Short check** verdict

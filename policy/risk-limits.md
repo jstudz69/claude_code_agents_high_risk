@@ -54,15 +54,15 @@ to dodge a limit.
 | Leveraged / inverse ETF | counts at its leverage toward every size limit; max 25% of equity at market value |
 | One underlying, all instruments combined (stock + options + 2× ETF, delta-adjusted) | **40%** of equity |
 
-## Deployment: idle cash is a cost (added 2026-11-24)
+## Deployment: idle cash is a cost (added 2026-11-24, raised 2026-12-17)
 
 The human wants capital working. The boss sizes the book to **use the risk
 budget** whenever vetted setups exist.
 
 | Rule | Value |
 |---|---|
-| Deployment target | With 2+ signed-off setups, aim for **at least 60% of equity deployed** (delta-adjusted gross) and **8%+ open risk**, up to the limits above |
-| Idle cash | If more than **50%** sits idle for 2+ sessions, the BOSS SUMMARY says why and names what would deploy it (a zone to be reached, a vetoed name that could be resized) |
+| Deployment target | With 2+ signed-off setups, aim for **100-150% of equity deployed** (delta-adjusted gross) and **12%+ open risk**, up to the limits above (human rule 2026-12-17: "go even more aggressive, deploy more capital") |
+| Idle cash | If more than **30%** sits idle for 1 session, the BOSS SUMMARY says why and names what would deploy it (a zone to be reached, a vetoed name that could be resized, a starter that could go on) |
 | Not a licence | The target never overrides a veto, the 7.0 technical pass bar, the news check or the earnings exit dates. No entry is taken just to be invested. |
 
 ## Volatility regime (added 2026-11-25)
@@ -86,9 +86,29 @@ Notes:
   intent: volatility consumes the risk budget, not the position cap. Use more
   small, uncorrelated names (one per theme) to put capital to work, never
   bigger size.
-- Gap rule at all times: a name that gaps beyond its zone gets no Tranche A.
+- Gap rule: a name that gaps beyond its zone gets no Tranche A, **except on a
+  trend day** (see "Aggression upgrades"), where the zone moves up to the
+  shallow trend-day levels instead.
 - The 2-ATR overnight gap test (loss <= 4% per name at FULL regime, <= 3% in
   Stress) is checked at the new risk cap.
+
+## Aggression upgrades (added 2026-12-17, human rule)
+
+The human: "why do we often miss moves ... go even more aggressive, deploy more
+capital." Post-mortem: the tape grade waited for closes, plan zones were too
+deep for trending tapes, resting orders were never placed, and winners were
+exited in full too early. These rules fix that. **Stops, caps, the earnings
+rule and the discipline tripwires do not change**: aggression means more size
+and earlier entries with stops, never entries without one.
+
+| Rule | Value |
+|---|---|
+| **Tape sizing** | GREEN: full size. YELLOW: **75% size**, any name that passes its sector gate (not only leaders). RED: **quarter-size starter longs allowed** on relative-strength leaders (top RS in their sector, above their 20-day average), pullback or retest entries only, plus shorts as before. |
+| **Intraday upgrade** | After 11:00 ET, if live quotes put the tape one grade higher and it holds for 30 minutes, trade at **half of the higher grade's size** now; the rest is added only once the close confirms. A failed upgrade (back below the levels by the close) means the starter's stop stays where it is, no add. |
+| **Trend-day zones** | A trend day is SPY or QQQ gapping **≥ +0.75%** (or -0.75% for shorts) with VXX down (up), or holding above the opening-range high (below the low) after 10:00. On a trend day, long zones are the **shallow** ones: VWAP, the opening-range high retest, the 5-minute 9 EMA, or the 1-hour 20 EMA, whichever is nearest below price. Still a pullback, never the break. The deep daily zone stays as the Tranche B add. |
+| **Orders placed ahead** | Every plan zone ships as an order ticket the human can enter **before the open**: GTC limit (Tranche A) + the GTC stop to attach on fill. The BOSS SUMMARY lists them under "Orders to place now". A zone that trades without a resting order is logged as a missed move. |
+| **Scale out, don't dump** | Exit in thirds: 1/3 at 1.5R, 1/3 at 3R or the next level, trail the last third on the 10-day average or the 1-hour 20 EMA. No full exit before 1.5R unless the stop or the dead-idea level hits. |
+| **Re-entry** | A winner stopped out on the trail can be re-entered on the next pullback the same week (not a revenge trade: tripwire 8 is for exits at a loss). |
 
 ## Entry style: two tranches (updated 2026-11-24)
 
@@ -152,7 +172,7 @@ near edge.
 | Resting stops | If the broker accepts a resting stop on the contract, enter it at fill. If not, set a price alert at the underlying stop and at -50% premium and exit by hand the same session. Say which one applies in the plan. |
 | Count | At most **3 option positions** open at once; options + stock on one name = one position |
 | No rolls | Never roll a losing option; a loser is closed |
-| Tape | RED tape: no new long calls; puts and bear spreads on the weakest groups only. YELLOW: half the premium cap. |
+| Tape | RED tape: long calls only on RS leaders at **half the premium cap**; puts and bear spreads on the weakest groups. YELLOW and GREEN: full premium cap (updated 2026-12-17). |
 
 ## Short selling rules
 
@@ -207,7 +227,7 @@ near edge.
 | Rule | Value |
 |---|---|
 | Instruments | Stocks and ETFs (incl. leveraged and inverse ETFs), long or short, cash or margin; long options and debit spreads per the Options section |
-| Stock exits (long and short) | Structure stop entered as a GTC order at fill; take half at 2R; trail the rest beyond the 10- or 20-day average; 30-day time stop |
+| Stock exits (long and short) | Structure stop entered as a GTC order at fill; scale out in thirds (1/3 at 1.5R, 1/3 at 3R, trail the last third beyond the 10-day average or 1-hour 20 EMA); 30-day time stop (updated 2026-12-17) |
 | Stock liquidity | ≥ $5M average daily $ volume for longs; ≥ $20M for shorts |
 | Margin cost | State the margin interest (and any borrow fee) for a trade planned to last more than 2 weeks |
 | Falling knives | Never buy a stock or call on a name that fails the technical rubric (score < 7) or its sector gate, however "oversold" it looks. Oversold is not a signal. |

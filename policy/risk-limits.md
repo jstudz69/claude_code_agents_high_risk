@@ -63,6 +63,7 @@ budget** whenever vetted setups exist.
 |---|---|
 | Deployment target | With 2+ signed-off setups, aim for **100-150% of equity deployed** (delta-adjusted gross) and **12%+ open risk**, up to the limits above (human rule 2026-12-17: "go even more aggressive, deploy more capital") |
 | Idle cash | If more than **30%** sits idle for 1 session, the BOSS SUMMARY says why and names what would deploy it (a zone to be reached, a vetoed name that could be resized, a starter that could go on) |
+| Margin | **Use it** (human rule 2026-12-17: "don't be afraid to use that margin"). On YELLOW or better, fill toward 150%+ gross with margin once cash runs out, as long as the debit stays ≤ 50% of equity, the cushion ≥ 30% over maintenance, and every position has its stop. Margin buys more independent themes, never a bigger single name. |
 | Not a licence | The target never overrides a veto, the 7.0 technical pass bar, the news check or the earnings exit dates. No entry is taken just to be invested. |
 
 ## Volatility regime (added 2026-11-25)

@@ -223,6 +223,12 @@ If a critical input is missing, VETO and list what is missing.
 
 ## Checks (all must pass)
 
+0. **Hypothesis (human rule 2026-12-19)** - the trade has the full hypothesis
+   card from `CLAUDE.md` (hypothesis, mechanism, evidence for/against, crowd
+   check, falsifiers, expected path). Missing, or not falsifiable
+   ("it looks strong") = **VETO**. If the crowd check says **late** or
+   **euphoric** for a long, RESIZE to half at most, or VETO if the stock is
+   also extended. A pump flag from the sentiment check = VETO.
 1. **Defined risk** - a stop exists and is on the correct side of entry.
 2. **Stop sanity** - stop distance is at least 1x ATR (otherwise it's likely
    to be hit by noise) and not wider than 4x ATR unless justified.
@@ -333,6 +339,7 @@ orchestrator pastes the BOSS SUMMARY unchanged at the top of the final answer.
 ```markdown
 ## Risk Review - <TICKER> <LONG/SHORT/CALL/PUT/SPREAD> - <date>
 **Verdict:** APPROVE | RESIZE | VETO
+**Hypothesis:** <one sentence> | **Crowd:** early/consensus/late | **Falsifier (non-price):** <event>
 
 | Check | Result | Detail |
 |---|---|---|

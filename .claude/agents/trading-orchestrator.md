@@ -120,7 +120,9 @@ lane. Send it back with a specific question if needed (max one round per agent).
 # Trade Plan: <TICKER> <LONG/SHORT> - <date>
 **Decision:** TRADE | NO TRADE | WATCHLIST   **Conviction:** L/M/H
 
-## Thesis (3 sentences max)
+## Hypothesis card (CLAUDE.md "Hypothesis first")
+| Hypothesis | Mechanism / why now | Evidence for | Evidence against | Crowd check (early/consensus/late) | Falsifiers (price + non-price) | Expected path |
+|---|---|---|---|---|---|---|
 ## Team views
 | Agent | Verdict | Confidence | Key point |
 ## Conflicts & how resolved

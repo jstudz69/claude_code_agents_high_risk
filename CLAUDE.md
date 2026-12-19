@@ -223,6 +223,28 @@ The BOSS SUMMARY is short (one screen):
 **Next unlock:** what to do next / earnings dates
 ```
 
+## Hypothesis first (human rule 2026-12-19)
+
+Every trade starts from a written, falsifiable **hypothesis**, and it comes
+before levels, size or the tool output. A stop without a hypothesis is still a
+gamble. Every recommendation carries this card (the orchestrator writes it,
+each specialist feeds it, the boss vetoes without it):
+
+| Field | What it says |
+|---|---|
+| **Hypothesis** | One sentence: "<ticker> will <move> to <level> by <date> because <cause>." |
+| **Mechanism / why now** | The cause that moves price: catalyst, estimate revisions, flows, positioning, rotation. Why this week and not last month. |
+| **Evidence for** | The 2-3 strongest data points, with sources |
+| **Evidence against** | The best bear case, steelmanned (or bull case, for a short) |
+| **Crowd check** | What the crowd already believes (social sentiment, positioning, analyst consensus). Are we **early**, **consensus** or **late**? Late is the default reason to pass. |
+| **Falsifiers** | (a) the price level that kills it (= the stop), and (b) a non-price event that kills it even if price holds: a guidance cut, the theme leader breaking down, a sentiment flip. |
+| **Expected path** | How long it should take and what must happen first. If that has not happened by the time stop, the hypothesis failed. |
+
+The stop invalidates the trade; the falsifiers invalidate the idea. If a
+falsifier fires, exit, even if the stop has not been hit. The datakeeper
+grades each closed trade on two axes, hypothesis right/wrong and P&L win/loss,
+so the team can tell skill from luck.
+
 ## Hard rules (all agents)
 
 1. **No agent executes a trade.** Orders are previewed only. A human places or

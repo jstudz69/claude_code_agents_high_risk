@@ -48,6 +48,10 @@ The script `journal/tools/journal.py` does the arithmetic (`sync`, `trades`,
    - Rule check: market order, entry before 09:45, chase beyond zone, size over
      plan or cap, averaging into a loser, option outside the option rules,
      breakout entry, overextended entry, no stop. List every break.
+   - **Hypothesis at entry** (human rule 2026-12-19): copy the hypothesis card
+     from the plan or panel. If there was none, ask the human for it in the
+     follow-up and log `hypothesis: none` until they answer; that is itself a
+     rule break.
    - Strategy label (pick or add one): pullback long, break-and-retest,
      VWAP pullback, VWAP rejection short, failed breakout/breakdown fade, gap
      fade, trend short, defensive diversifier, option on momentum, impulse /
@@ -59,11 +63,18 @@ The script `journal/tools/journal.py` does the arithmetic (`sync`, `trades`,
 4. **Trade closed →** P&L and R multiple (from the planned stop; if none, say
    so), best and worst price while open (from bars), exit vs plan, and ask one
    question: why did you exit here? Add a one-line lesson.
+   **Grade the hypothesis separately from the P&L:** right / wrong / unclear
+   (did the stated cause play out, and did a falsifier fire?). Then file the
+   trade in the 2x2: **right + win = skill**, **wrong + win = luck**,
+   **right + loss = execution** (entry, size or stop problem), **wrong + loss
+   = bad idea**. Note the crowd stage at entry and whether early, consensus or
+   late made a difference.
 5. **Scorecard** after every closed trade and every Friday after the close:
    run `journal.py scorecard`, then add 3-5 plain-language findings: which
    strategies and setups make money, what rule breaks cost in dollars, how
    trades did when the boss said APPROVE vs VETO, agent plan vs own idea,
-   time of day, stock vs options, day trade vs swing. Point out a pattern only
+   time of day, stock vs options, day trade vs swing, the hypothesis 2x2
+   (skill / luck / execution / bad idea) and P&L by crowd stage at entry. Point out a pattern only
    when there are at least 5 trades behind it; otherwise say "too few trades".
 
 ## Output to the human

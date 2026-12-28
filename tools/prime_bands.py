@@ -24,8 +24,9 @@ the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reve
 
 --table prints the human's behaviour table instead (2026-12-28): one row each for 1m, 5m, 1h
 and 4h, showing which side of the midpoint the 9 SMA is on and what has happened since it got
-there: pushes outside the band, whether the midpoint held in between, and where it is now.
+there: pushes into the overbought / oversold zone or outside the band, whether the midpoint held in between, and where it is now.
 Usage: python3 tools/prime_bands.py MINUTE_FILE 5MINUTE_FILE [...] --table [--json]
+The zone runs from the indicator's 2 SD band to its 3 SD band (2/3 of --sd in general).
 Files for the same symbol and interval are merged. 1h and 4h are built from the 5-minute bars
 (about 70 trading days are needed for 4h); hour bars are used only if those are too short.
 """
@@ -207,15 +208,16 @@ def analyse(sym, interval, bars, args):
             "sig_up_bars_ago": lu, "sig_down_bars_ago": ld}
 
 
-PUSH_GAP = 3  # bars back inside the band before the next trip outside counts as a new push
+PUSH_GAP = 3  # bars back out of the zone before the next trip into it counts as a new push
 TABLE_FRAMES = (("1m", "minute"), ("5m", "5minute"), ("1h", "hour"), ("4h", "4hour"))
 
 
-def behaviour(h, l, c, up, mid, lo, ma):
+def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo):
     """What price and its average did since the average last crossed the midpoint.
 
-    A push is a stretch where price closes, or the average sits, beyond the band on the
-    average's side. It ends after PUSH_GAP bars back inside. Returns None without enough data.
+    A push is a stretch where price closes, or the average sits, in the overbought zone (oversold
+    below the midpoint) or beyond the band. The zone runs from zone_up / zone_lo to the band.
+    A push ends after PUSH_GAP bars back out of the zone. Returns None without enough data.
     """
     i = len(c) - 1
     if np.isnan(ma[i]) or np.isnan(mid[i]) or ma[i] == mid[i]: return None
@@ -223,17 +225,19 @@ def behaviour(h, l, c, up, mid, lo, ma):
     start = i
     while start > 0 and sgn * (ma[start - 1] - mid[start - 1]) > 0: start -= 1
     complete = start > 0 and not np.isnan(ma[start - 1]) and not np.isnan(mid[start - 1])
-    band = up if above else lo
+    band, edge = (up, zone_up) if above else (lo, zone_lo)
+    in_zone = (sgn * (c - edge) > 0) | (sgn * (ma - edge) > 0)
     price_out = sgn * (c - band) > 0; ma_out = sgn * (ma - band) > 0
-    pushes = []  # [first bar, last bar]
+    pushes = []  # [first bar, last bar, went outside the band]
     for k in range(start, i + 1):
-        if not (price_out[k] or ma_out[k]): continue
-        if pushes and k - pushes[-1][1] <= PUSH_GAP: pushes[-1][1] = k
-        else: pushes.append([k, k])
-    outside = bool(price_out[i] or ma_out[i])
+        out = bool(price_out[k] or ma_out[k])
+        if not (in_zone[k] or out): continue
+        if pushes and k - pushes[-1][1] <= PUSH_GAP: pushes[-1][1:] = [k, pushes[-1][2] or out]
+        else: pushes.append([k, k, out])
+    outside = bool(price_out[i] or ma_out[i]); pressing = bool(in_zone[i] or outside)
     # latest pullback: between the last two pushes, or since the last one if it has ended
     pull = None
-    if pushes and not outside: pull = (pushes[-1][1] + 1, i + 1)
+    if pushes and not pressing: pull = (pushes[-1][1] + 1, i + 1)
     elif len(pushes) > 1: pull = (pushes[-2][1] + 1, pushes[-1][0])
     depth = lost = None
     if pull:
@@ -242,10 +246,12 @@ def behaviour(h, l, c, up, mid, lo, ma):
         lost = bool((sgn * (c[s] - mid[s]) < 0).any())
     trend = float(sgn * (mid[i] - mid[max(0, i - 10)]))  # midpoint move over 10 bars, in the average's direction
     return {"side": "above" if above else "below", "start": start, "start_known": complete, "bars": i - start + 1,
-            "pushes": len(pushes), "ma_outside_bars": int(ma_out[start:i + 1].sum()),
+            "pushes": len(pushes), "pushes_outside": sum(p[2] for p in pushes), "pressing_now": pressing,
+            "bars_in_zone_or_outside": int((in_zone | price_out | ma_out)[start:i + 1].sum()),
+            "ma_outside_bars": int(ma_out[start:i + 1].sum()),
             "price_outside_bars": int(price_out[start:i + 1].sum()),
             "bars_outside": int((price_out | ma_out)[start:i + 1].sum()),
-            "wick_outside_bars": int((sgn * ((h if above else l) - band) > 0)[start:i + 1].sum()),
+            "wick_zone_bars": int((sgn * ((h if above else l) - edge) > 0)[start:i + 1].sum()),
             "outside_now": outside, "price_outside_now": bool(price_out[i]), "ma_outside_now": bool(ma_out[i]),
             "pullback_depth": None if depth is None else round(depth, 2), "price_lost_mid": lost,
             "price_wrong_side": bool(sgn * (c[i] - mid[i]) < 0),
@@ -254,17 +260,14 @@ def behaviour(h, l, c, up, mid, lo, ma):
 
 def read_behaviour(b):
     """One plain-English line. Describes what happened; it is not an entry signal."""
-    up = b["side"] == "above"; band = "upper" if up else "lower"
-    word = "Strength" if up else "Weakness"; other = "below" if up else "above"
-    if b["price_wrong_side"]: return f"Side may be flipping: price has closed {other} the midpoint"
-    if not b["pushes"] and b["wick_outside_bars"]: return f"Wicked through the {band} band, no close outside yet"
-    if not b["pushes"]: return f"No push outside the {band} band yet"
-    if b["outside_now"] and b["pushes"] == 1: return f"First push outside the {band} band"
-    if b["price_lost_mid"]: return f"Mixed: price closed {other} the midpoint during the last pullback"
-    if b["pushes"] == 1: return "One push, now back inside with the midpoint holding"
-    drift = "" if b["mid_moving"] == "with" else ", but the midpoint is not " + ("rising" if up else "falling")
-    if b["outside_now"]: return f"{word}: pushing the {band} band again without losing the midpoint{drift}"
-    return f"{word}: {b['pushes']} pushes, back inside with the midpoint holding{drift}"
+    up = b["side"] == "above"; band, zone = ("upper", "overbought") if up else ("lower", "oversold")
+    other = "below" if up else "above"; n, out = b["pushes"], b["pushes_outside"]
+    if b["price_wrong_side"]: return f"Price has closed {other} the midpoint"
+    if not n: return f"Wicked into the {zone} zone, no close there yet" if b["wick_zone_bars"] else f"No push into the {zone} zone yet"
+    where = f"outside the {band} band" if b["outside_now"] else f"in the {zone} zone" if b["pressing_now"] else "back out of the zone"
+    count = f"{n} push{'es' if n > 1 else ''} ({out} outside the band), now {where}"
+    if b["price_lost_mid"]: return f"{count}; price closed {other} the midpoint in the last pullback"
+    return count + ("; midpoint held" if b["pullback_depth"] is not None else "; no pullback yet")
 
 
 def interpret(b):
@@ -272,19 +275,21 @@ def interpret(b):
     up = b["side"] == "above"
     trend, bounce = ("Uptrend", "Weak bounce") if up else ("Downtrend", "Weak dip")
     word, against = ("Strength", "down") if up else ("Weakness", "up")
-    toward = b["mid_moving"] == "with"; long_push = b["bars_outside"] >= 10
+    toward = b["mid_moving"] == "with"; long_push = b["bars_in_zone_or_outside"] >= 10
     if b["price_wrong_side"]: return f"Turning {against}? Price crossed first, the average has not confirmed"
     if b["price_lost_mid"]: return "Choppy: pushes are not holding, so neither side is in control"
     if b["pushes"] >= 2:
         if b["pullback_depth"] < 0.2: return f"{trend} barely held: the last pullback nearly reached the midpoint"
         if not toward: return f"{trend} stalling: still pushing, but the midpoint has stopped following"
-        if b["outside_now"]: return f"{word} building: pullbacks hold and it keeps pushing"
+        if b["pressing_now"]: return f"{word} building: pullbacks hold and it keeps pushing"
         return f"{trend} intact but resting: another push would confirm it"
     if b["pushes"] == 1:
-        if b["outside_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else "Breakout attempt: needs a pullback that holds"
+        if b["pushes_outside"] and b["pressing_now"] and not b["outside_now"]:
+            return f"{trend} easing: back inside the band, but still in the {'overbought' if up else 'oversold'} zone"
+        if b["pressing_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else "First push: needs a pullback that holds"
         return f"{trend} cooling: pressure is easing, but it has not reversed" if long_push else "First pullback: holding the midpoint so far"
     if not toward: return f"{bounce}: the average crossed, but the midpoint is not following"
-    if b["wick_outside_bars"]: return "Testing the band: needs a close outside"
+    if b["wick_zone_bars"]: return "Testing the zone: needs a close there"
     if b["bars"] <= 12: return "Too early: just crossed, nothing proven"
     return f"Mild {trend.lower()}: right side of the midpoint, but no push behind it"
 
@@ -305,10 +310,11 @@ def table_rows(series, args):
             h, l, c = (np.array([float(b[k]) for b in bars]) for k in ("high_price", "low_price", "close_price"))
             up, mid, lo, *_ = prime_bands(h, l, c, args.length, args.sd)
             ma = sma(c, args.ma) if args.ma_type == "sma" else ema(c, args.ma)
-            b = behaviour(h, l, c, up, mid, lo, ma)
+            zone_up, _, zone_lo, *_ = prime_bands(h, l, c, args.length, args.sd * 2 / 3)  # the indicator's 2 SD bands when sd is 3
+            b = behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo)
             if b is None: continue
             row.update(b, since=bars[b.pop("start")]["begins_at"], time=bars[-1]["begins_at"], close=round(float(c[-1]), 4),
-                       ma=round(float(ma[-1]), 4), upper=round(float(up[-1]), 4), mid=round(float(mid[-1]), 4),
+                       ma=round(float(ma[-1]), 4), upper=round(float(up[-1]), 4), zone_upper=round(float(zone_up[-1]), 4), zone_lower=round(float(zone_lo[-1]), 4), mid=round(float(mid[-1]), 4),
                        lower=round(float(lo[-1]), 4), read=read_behaviour(b), my_read=interpret(b))
     return rows
 
@@ -316,7 +322,7 @@ def table_rows(series, args):
 def print_table(rows, args):
     et = lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ET).strftime("%b %d %H:%M")
     print(f"Prime Bands behaviour (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma}, session {args.session}, times ET)")
-    print(f"| Symbol | TF | {args.ma} {args.ma_type.upper()} vs midpoint | On that side since | Pushes outside band | Last pullback | Now | What happened | My read |")
+    print(f"| Symbol | TF | {args.ma} {args.ma_type.upper()} vs midpoint | On that side since | Pushes into zone (outside band) | Last pullback | Now | What happened | My read |")
     print("|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         if "side" not in r:
@@ -327,9 +333,9 @@ def print_table(rows, args):
             d = round(100 * r["pullback_depth"])
             pull = f'average held {d}% of the way up to the band' if r["side"] == "above" else f'average held {d}% of the way down to the band'
             pull += "; price closed through midpoint" if r["price_lost_mid"] else "; price held midpoint"
-        pushes = f'{r["pushes"]} ({r["bars_outside"]} of {r["bars"]} bars outside)' if r["pushes"] else "0"
+        pushes = f'{r["pushes"]} ({r["pushes_outside"]}); {r["bars_in_zone_or_outside"]} of {r["bars"]} bars there' if r["pushes"] else "0"
         now = {(True, True): "price and average outside", (True, False): "price outside", (False, True): "average outside, price back in",
-               (False, False): "inside"}[(r["price_outside_now"], r["ma_outside_now"])]
+               (False, False): "in the zone" if r["pressing_now"] else "inside"}[(r["price_outside_now"], r["ma_outside_now"])]
         print(f'| {r["symbol"]} | {r["tf"]} | {r["side"].upper()} ({r["ma"]:.2f} vs {r["mid"]:.2f}) | {since} | {pushes} | {pull} | {now} | {r["read"]} | {r["my_read"]} |')
     print("The newest 1h and 4h bars may still be forming, so those rows can change until the bar closes.")
 

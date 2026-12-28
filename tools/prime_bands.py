@@ -28,7 +28,13 @@ there: pushes into the overbought / oversold zone or outside the band, whether t
 Usage: python3 tools/prime_bands.py MINUTE_FILE 5MINUTE_FILE [...] --table [--json]
 The zone runs from the indicator's 2 SD band to its 3 SD band (2/3 of --sd in general).
 Files for the same symbol and interval are merged. 30m and 4h are built from the 5-minute bars
-(about 70 trading days are needed for 4h); 30-minute or hour bars are used only if those are too short.
+(about 70 trading days are needed for 4h); if those are too short, older 30-minute or hour bars are added in front.
+
+--scan looks for the human's re-entry setup (2026-12-28) in two sizes, long and mirrored short:
+  1m trigger  5m and 30m have the 9 SMA on the same side of the midpoint, and the 1m 9 SMA has just come
+              back inside the outer band on the other side (long: from below the lower band)
+  5m trigger  the same one step up: 30m and 4h agree, and the 5m 9 SMA comes back inside
+Usage: python3 tools/prime_bands.py 5MINUTE_FILE 30MINUTE_FILE [MINUTE_FILE ...] --scan [--within 6]
 """
 import json, sys, csv, math, argparse
 import numpy as np
@@ -295,16 +301,34 @@ def interpret(b):
     return f"Mild {trend.lower()}: {side} the midpoint, but no push {way} behind it"
 
 
+def frame_bars(series, sym, interval, args, need):
+    """Bars for one timeframe. 30m and 4h are built from the finest data available; when that is
+    too short, older 30-minute or hour bars are put in front of it. Returns (bars, source)."""
+    if interval in ("minute", "5minute"): return series.get((sym, interval), []), interval
+    raw, used, built = [], [], []
+    for k in ("5minute", "30minute", "hour"):
+        older = series.get((sym, k), [])
+        if not older or MINUTES[k] > MINUTES[interval]: continue
+        if raw:  # join at the first full bar of the coarser size, so no bar is counted twice or cut short
+            size = MINUTES[k] * 60
+            first = datetime.fromisoformat(raw[0]["begins_at"].replace("Z", "+00:00")).timestamp()
+            cut = -(-first // size) * size
+            ts = lambda b: datetime.fromisoformat(b["begins_at"].replace("Z", "+00:00")).timestamp()
+            older = [b for b in older if ts(b) < cut]
+            if not older: continue
+            raw = older + [b for b in raw if ts(b) >= cut]
+        else: raw = older
+        used.append(k); built = resample(raw, MINUTES[interval], args.session)
+        if len(built) >= need: break
+    return built, "+".join(used) or None
+
+
 def table_rows(series, args):
     """series: {(symbol, interval): bars}. One row per symbol for each of the four timeframes."""
     warm = 200 + args.length + 15; rows = []
     for sym in dict.fromkeys(s for s, _ in series):
         for label, interval in TABLE_FRAMES:
-            if interval in ("minute", "5minute"): bars, src = series.get((sym, interval), []), interval
-            else:
-                built = [(resample(series[(sym, k)], MINUTES[interval], args.session), k)
-                         for k in ("5minute", "30minute", "hour") if (sym, k) in series and MINUTES[k] <= MINUTES[interval]]
-                bars, src = next((x for x in built if len(x[0]) >= warm), max(built, key=lambda x: len(x[0]), default=([], None)))
+            bars, src = frame_bars(series, sym, interval, args, warm)
             row = {"symbol": sym, "tf": label, "history_bars": len(bars), "source": src}
             rows.append(row)
             if len(bars) < warm: continue
@@ -341,6 +365,71 @@ def print_table(rows, args):
     print("The newest 30m and 4h bars may still be forming, so those rows can change until the bar closes.")
 
 
+# The human's re-entry setup (2026-12-28), in two sizes: the two larger timeframes agree on the side of the
+# midpoint, and on the smallest one the average has just come back inside the outer band on the other side.
+TRIGGERS = (("1m", "minute", (("5m", "5minute"), ("30m", "30minute"))),
+            ("5m", "5minute", (("30m", "30minute"), ("4h", "4hour"))))
+
+
+def reentry(ma, up, lo, side):
+    """Bars since the average came back inside the band it had left on the side against the trade
+    (lower band for a long, upper for a short). 0 = on the newest bar, -1 = still outside, None = never.
+    Also returns how many bars it had spent outside."""
+    out = (ma < lo) if side > 0 else (ma > up)
+    hits = np.flatnonzero(out)
+    if not len(hits): return None, 0
+    last = first = int(hits[-1])
+    while first > 0 and out[first - 1]: first -= 1
+    return len(ma) - 1 - last - 1, last - first + 1
+
+
+def scan_rows(series, args):
+    """One row per symbol and trigger that fired in the last --within bars, or whose average is still outside."""
+    warm = 200 + args.length + 15; rows = []; skipped = []
+    for sym in dict.fromkeys(s for s, _ in series):
+        frames = {}
+        def get(label, interval):
+            if label not in frames:
+                bars, _ = frame_bars(series, sym, interval, args, warm); frames[label] = None
+                if len(bars) >= warm:
+                    h, l, c = (np.array([float(b[k]) for b in bars]) for k in ("high_price", "low_price", "close_price"))
+                    up, mid, lo, *_ = prime_bands(h, l, c, args.length, args.sd)
+                    frames[label] = (bars, c, up, mid, lo, sma(c, args.ma) if args.ma_type == "sma" else ema(c, args.ma))
+            return frames[label]
+        for label, interval, bigger in TRIGGERS:
+            if (sym, interval) not in series: continue
+            trig, larger = get(label, interval), [get(*b) for b in bigger]
+            if trig is None or None in larger: skipped.append(f"{sym} {label}"); continue
+            sides = [int(np.sign(f[5][-1] - f[3][-1])) for f in larger]
+            if sides[0] == 0 or sides[0] != sides[1]: continue
+            bars, c, up, mid, lo, ma = trig; side = sides[0]
+            ago, outside = reentry(ma, up, lo, side)
+            if ago is None or ago >= args.within: continue
+            half = (up[-1] - mid[-1]) if side < 0 else (mid[-1] - lo[-1])
+            rows.append({"symbol": sym, "trigger": label, "agree": [b[0] for b in bigger], "side": "LONG" if side > 0 else "SHORT",
+                         "status": "WAITING" if ago < 0 else "FIRED", "bars_ago": ago, "bars_outside": outside,
+                         "fired_at": None if ago < 0 else bars[-1 - ago]["begins_at"], "time": bars[-1]["begins_at"], "close": float(c[-1]),
+                         "fire_close": None if ago < 0 else float(c[-1 - ago]),
+                         "ma": round(float(ma[-1]), 4), "upper": round(float(up[-1]), 4), "mid": round(float(mid[-1]), 4), "lower": round(float(lo[-1]), 4),
+                         "to_mid": round(float(1 - side * (mid[-1] - ma[-1]) / half), 2),
+                         "price_agrees": [bool(side * (f[1][-1] - f[3][-1]) > 0) for f in larger]})
+    return sorted(rows, key=lambda r: (r["trigger"], r["status"], r["bars_ago"])), skipped
+
+
+def print_scan(rows, skipped, args):
+    et = lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ET).strftime("%b %d %H:%M")
+    print(f"Prime Bands re-entry scan (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma}, session {args.session}, times ET, last {args.within} bars)")
+    print("| Trigger | Agree | Symbol | Side | Status | Close | Average's way back to the midpoint | Price on the same side of the larger midpoints |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        band = "lower" if r["side"] == "LONG" else "upper"
+        status = f'still outside the {band} band' if r["status"] == "WAITING" else f'back inside the {band} band at {et(r["fired_at"])} ({r["bars_ago"]} bars ago)'
+        agree = ", ".join(f'{t} {"yes" if ok else "no"}' for t, ok in zip(r["agree"], r["price_agrees"]))
+        print(f'| {r["trigger"]} | {" + ".join(r["agree"])} | {r["symbol"]} | {r["side"]} | {status} | {r["close"]:.2f} | {100 * r["to_mid"]:.0f}% | {agree} |')
+    if skipped: print("Not enough history, not scanned: " + ", ".join(skipped))
+    print("A trigger is a timing cue only. It is not an entry signal and not a recommendation.")
+
+
 def load(path, session="ext", target=None):
     if path.endswith(".csv"):
         if target: sys.exit("--resample needs JSON input")
@@ -369,20 +458,28 @@ def load(path, session="ext", target=None):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+"); ap.add_argument("--length", type=int, default=50)
-    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=None, help="default 14, or 9 with --table")
+    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=None, help="default 14, or 9 with --table / --scan")
     ap.add_argument("--ma-type", choices=["sma", "ema"], default="sma")
     ap.add_argument("--session", choices=["ext", "pre", "rth"], default="ext")
     ap.add_argument("--resample", choices=["hour", "4hour"], default=None)
     ap.add_argument("--table", action="store_true", help="four-timeframe behaviour table")
+    ap.add_argument("--scan", action="store_true", help="re-entry triggers: 1m (5m + 30m agree) and 5m (30m + 4h agree)")
+    ap.add_argument("--within", type=int, default=6, help="with --scan: how many bars back a re-entry still counts as new")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    if args.ma is None: args.ma = 9 if args.table else 14
-    if args.table:
-        if args.resample: sys.exit("--table builds its own 30-minute and 4-hour bars; drop --resample")
+    if args.ma is None: args.ma = 9 if args.table or args.scan else 14
+    if args.table or args.scan:
+        if args.resample: sys.exit("--table and --scan build their own 30-minute and 4-hour bars; drop --resample")
         merged = {}
         for f in args.files:
             for s, iv, b in load(f, args.session): merged.setdefault((s, iv), {}).update((x["begins_at"], x) for x in b)
-        rows = table_rows({k: [v[t] for t in sorted(v)] for k, v in merged.items()}, args)
+        series = {k: [v[t] for t in sorted(v)] for k, v in merged.items()}
+        if args.scan:
+            rows, skipped = scan_rows(series, args)
+            if args.json: print(json.dumps({"rows": rows, "skipped": skipped}, indent=1))
+            else: print_scan(rows, skipped, args)
+            sys.exit()
+        rows = table_rows(series, args)
         if args.json: print(json.dumps(rows, indent=1))
         else: print_table(rows, args)
         sys.exit()

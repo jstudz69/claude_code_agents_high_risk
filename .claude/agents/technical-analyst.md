@@ -181,6 +181,13 @@ behaviour on that timeframe. Change that read by hand if the chart shows somethi
 midpoint held, pushes again" as strength (mirrored below the midpoint). It describes what happened; it stays a
 light factor and is not an entry signal.
 
+**Re-entry scan (human request 2026-12-28):** `--scan` flags two sizes of the same setup and says which fired,
+long and mirrored short. **1m trigger:** 5m and 30m have the 9 SMA on the same side of the midpoint, and the 1m 9 SMA
+has just come back inside the outer band on the other side (long: from below the lower band). **5m trigger:** the same
+one step up, with 30m and 4h agreeing. Pass `5minute` files from the last 5 sessions, about four months of
+`30minute` files and, for the 1m trigger, `minute` files from the last 5 sessions. For 1m, skip names trading under
+about $100,000 in a median minute. It is a timing cue: hits are candidates until the team has signed off.
+
 Report it in one short line per name: `PB 4h/30m/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
 
 ## Short check (every bearish candidate)

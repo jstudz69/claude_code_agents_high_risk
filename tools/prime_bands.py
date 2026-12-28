@@ -273,25 +273,26 @@ def read_behaviour(b):
 def interpret(b):
     """The agent's behaviour read for one timeframe: what the behaviour suggests, not just what happened."""
     up = b["side"] == "above"
-    trend, bounce = ("Uptrend", "Weak bounce") if up else ("Downtrend", "Weak dip")
+    trend, bounce, way = ("Uptrend", "Weak bounce up", "up") if up else ("Downtrend", "Weak dip down", "down")
     word, against = ("Strength", "down") if up else ("Weakness", "up")
+    side, rising, zone = ("above", "rising", "overbought") if up else ("below", "falling", "oversold")
     toward = b["mid_moving"] == "with"; long_push = b["bars_in_zone_or_outside"] >= 10
     if b["price_wrong_side"]: return f"Turning {against}? Price crossed first, the average has not confirmed"
-    if b["price_lost_mid"]: return "Choppy: pushes are not holding, so neither side is in control"
+    if b["price_lost_mid"]: return f"Choppy: pushes {way} are not holding, so neither side is in control"
     if b["pushes"] >= 2:
         if b["pullback_depth"] < 0.2: return f"{trend} barely held: the last pullback nearly reached the midpoint"
         if not toward: return f"{trend} stalling: still pushing, but the midpoint has stopped following"
-        if b["pressing_now"]: return f"{word} building: pullbacks hold and it keeps pushing"
+        if b["pressing_now"]: return f"{word} building: pullbacks hold and it keeps pushing {way}"
         return f"{trend} intact but resting: another push would confirm it"
     if b["pushes"] == 1:
         if b["pushes_outside"] and b["pressing_now"] and not b["outside_now"]:
-            return f"{trend} easing: back inside the band, but still in the {'overbought' if up else 'oversold'} zone"
-        if b["pressing_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else "First push: needs a pullback that holds"
-        return f"{trend} cooling: pressure is easing, but it has not reversed" if long_push else "First pullback: holding the midpoint so far"
-    if not toward: return f"{bounce}: the average crossed, but the midpoint is not following"
-    if b["wick_zone_bars"]: return "Testing the zone: needs a close there"
-    if b["bars"] <= 12: return "Too early: just crossed, nothing proven"
-    return f"Mild {trend.lower()}: right side of the midpoint, but no push behind it"
+            return f"{trend} easing: back inside the band, but still in the {zone} zone"
+        if b["pressing_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else f"First push {way}: needs a pullback that holds"
+        return f"{trend} cooling: the push {way} is easing, but it has not reversed" if long_push else f"First pullback {against} after a push {way}: holding the midpoint so far"
+    if not toward: return f"{bounce}: the average crossed {side} the midpoint, but the midpoint is not {rising}"
+    if b["wick_zone_bars"]: return f"Testing the {zone} zone: needs a close there to confirm the move {way}"
+    if b["bars"] <= 12: return f"Too early: just crossed {way}, nothing proven"
+    return f"Mild {trend.lower()}: {side} the midpoint, but no push {way} behind it"
 
 
 def table_rows(series, args):

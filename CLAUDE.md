@@ -273,9 +273,9 @@ so the team can tell skill from luck.
   2026-12-14). Pre-market is real movement and counts for signals, levels,
   gaps and crosses. **Ignore post-close (16:00-20:00) and overnight
   (20:00-04:00) prints**: thin, and they don't set the open or close. Pull
-  `bounds: extended` and drop bars at or after 16:00 ET (`tools/prime_bands.py`
-  does this), or `bounds: regular` when pre-market isn't needed. Never use
-  `24_5` / `24_7` for stocks.
+  `bounds: extended` and drop bars at or after 16:00 ET, or `bounds: regular` when pre-market isn't needed. Never use
+  `24_5` / `24_7` for stocks. **One exception:** Prime Bands uses 04:00-20:00
+  ET to match the human's TradingView chart (`tools/prime_bands.py`, 2026-12-28).
 - Robinhood data is **never** a reason to call an order tool. No agent has one.
 - Keep account details (balance, positions, account number) out of files
   saved to this repo; it is **public**. In saved reports, express exposure as a

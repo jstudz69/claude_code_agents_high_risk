@@ -8,29 +8,62 @@ Prime Bands, multi-timeframe report for the technical-analyst / day-trader agent
 Input: one or more Robinhood `get_equity_historicals` JSON dumps (any interval),
        {data: {results: [{symbol, interval, bars: [...]}]}}, or CSV with columns
        begins_at,open,high,low,close.
-Bars outside 04:00-16:00 ET (post-close, overnight) are dropped; pre-market is kept.
-Usage: python3 tools/prime_bands.py FILE [FILE ...] [--length 50] [--sd 3] [--ma 14] [--ma-type sma|ema] [--lookback 10] [--json]
+Sessions (--session), matching what a TradingView chart shows:
+  ext (default)  04:00-20:00 ET, TradingView "Extended trading hours" (the human's chart, 2026-12-28)
+  pre            04:00 to the regular close
+  rth            09:30 to the regular close (1h / 4h bars must be built from 30-minute data)
+Early closes (13:00 ET) are handled. Overnight and interpolated bars are always dropped.
+Broker 4-hour bars are aligned to UTC, so in winter they start at 03/07/11/15 ET and do not
+match TradingView (04/08/12/16 ET). Pass hour bars with --resample 4hour instead.
+Usage: python3 tools/prime_bands.py FILE [FILE ...] [--session ext|pre|rth] [--resample hour|4hour] [--length 50] [--sd 3] [--ma 14] [--ma-type sma|ema] [--lookback 10] [--json]
 
 Per symbol and interval it reports the upper / mid / lower band, the midline slope
-colour (green = mid above its value 2 bars ago, red = below), where price sits
+colour (green = mid above its value 2 bars ago, orange = below), where price sits
 (above upper / upper half / lower half / below lower), the mean-reversion oscillator,
 the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reversal signals.
 """
 import json, sys, csv, math, argparse
 import numpy as np
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 
 
-def in_session(ts):
-    """Keep pre-market + regular hours (04:00-16:00 ET); drop post-close and overnight bars.
-    Daily-or-longer bars (time 00:00Z) are always kept."""
-    d = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-    if d.hour == 0 and d.minute == 0: return True
-    e = d.astimezone(ET); m = e.hour * 60 + e.minute
-    return 4 * 60 <= m < 16 * 60
+SESSION_START = {"ext": 240, "pre": 240, "rth": 570}  # minutes after midnight ET
+MINUTES = {"minute": 1, "5minute": 5, "10minute": 10, "30minute": 30, "hour": 60, "4hour": 240}
+
+
+def close_minute(d):
+    """Regular close in minutes ET: 13:00 on early-close days, else 16:00."""
+    nov1 = date(d.year, 11, 1)
+    thanksgiving = nov1 + timedelta(days=(3 - nov1.weekday()) % 7 + 21)
+    early = (d == thanksgiving + timedelta(days=1)
+             or (d.month == 12 and d.day == 24 and d.weekday() < 4)
+             or (d.month == 7 and d.day == 3 and d.weekday() < 4))
+    return 780 if early else 960
+
+
+def et_time(ts):
+    e = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ET)
+    return e.date(), e.hour * 60 + e.minute
+
+
+def in_session(ts, session="ext"):
+    """True if an intraday bar starting at ts belongs to the session."""
+    d, m = et_time(ts)
+    return SESSION_START[session] <= m < (1200 if session == "ext" else close_minute(d))
+
+
+def resample(bars, minutes, session):
+    """Build larger bars anchored at the session start, as TradingView does."""
+    groups = {}
+    for b in bars:
+        d, m = et_time(b["begins_at"])
+        groups.setdefault((d, (m - SESSION_START[session]) // minutes), []).append(b)
+    return [{"begins_at": g[0]["begins_at"], "close_price": g[-1]["close_price"],
+             "high_price": max(float(x["high_price"]) for x in g),
+             "low_price": min(float(x["low_price"]) for x in g)} for g in groups.values()]
 
 
 # ---- Pine helpers -----------------------------------------------------------------
@@ -128,7 +161,7 @@ def prime_bands(h, l, c, length=50, sd=3):
     colour = np.full(n, "", dtype=object); cur = ""
     for i in range(2, n):
         if mid[i] > mid2[i] and mid[i - 1] <= mid2[i - 1]: cur = "green"
-        if mid[i] < mid2[i] and mid[i - 1] >= mid2[i - 1]: cur = "red"
+        if mid[i] < mid2[i] and mid[i - 1] >= mid2[i - 1]: cur = "orange"
         colour[i] = cur
     return up, mid, lo, colour, sig_down, sig_up, mr
 
@@ -167,13 +200,29 @@ def analyse(sym, interval, bars, args):
             "sig_up_bars_ago": lu, "sig_down_bars_ago": ld}
 
 
-def load(path):
+def load(path, session="ext", target=None):
     if path.endswith(".csv"):
+        if target: sys.exit("--resample needs JSON input")
         rows = list(csv.DictReader(open(path)))
         bars = [{"begins_at": r["begins_at"], "high_price": r["high"], "low_price": r["low"], "close_price": r["close"]} for r in rows]
         return [(path, "csv", bars)]
-    d = json.load(open(path)); res = d.get("data", d).get("results", [])
-    return [(r["symbol"], r.get("interval", "?"), [b for b in r["bars"] if not b.get("interpolated") and in_session(b["begins_at"])]) for r in res]
+    d = json.load(open(path)); out = []
+    for r in d.get("data", d).get("results", []):
+        interval = r.get("interval", "?"); bars = [b for b in r["bars"] if not b.get("interpolated")]
+        size = MINUTES.get(interval)
+        if size is None:  # daily or longer: no session filter
+            if target: sys.exit(f"cannot resample {interval} bars to {target}")
+            out.append((r["symbol"], interval, bars)); continue
+        if size == 240:
+            sys.exit("4-hour broker bars do not line up with TradingView; pass hour bars with --resample 4hour")
+        if session == "rth" and size == 60:
+            sys.exit("rth 1-hour bars start at 09:30; pass 30-minute bars with --resample hour")
+        bars = [b for b in bars if in_session(b["begins_at"], session)]
+        if target:
+            if size > MINUTES[target]: sys.exit(f"cannot resample {interval} bars to {target}")
+            bars = resample(bars, MINUTES[target], session); interval = target
+        out.append((r["symbol"], interval, bars))
+    return out
 
 
 if __name__ == "__main__":
@@ -181,12 +230,14 @@ if __name__ == "__main__":
     ap.add_argument("files", nargs="+"); ap.add_argument("--length", type=int, default=50)
     ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=14)
     ap.add_argument("--ma-type", choices=["sma", "ema"], default="sma")
+    ap.add_argument("--session", choices=["ext", "pre", "rth"], default="ext")
+    ap.add_argument("--resample", choices=["hour", "4hour"], default=None)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    out = [analyse(s, iv, b, args) for f in args.files for s, iv, b in load(f) if len(b) > args.length + 20]
+    out = [analyse(s, iv, b, args) for f in args.files for s, iv, b in load(f, args.session, args.resample) if len(b) > args.length + 20]
     if args.json:
         print(json.dumps(out, indent=1)); sys.exit()
-    print(f"Prime Bands (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma})")
+    print(f"Prime Bands (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma}, session {args.session})")
     print("| Symbol | TF | Close | Upper | Mid (colour) | Lower | Position | MeanRev (gauge) | MA vs mid | Last MA/mid cross | Sig up / down (bars ago) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in out:

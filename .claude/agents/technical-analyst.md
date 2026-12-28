@@ -159,8 +159,11 @@ relative strength and the team inputs. It never blocks or makes a trade on its o
 and it gets no more weight than any other single factor.
 
 Run `python3 tools/prime_bands.py <historicals files> --length 50 --sd 3 --ma 14`
-(about 420 bars per timeframe: `minute` 3 sessions, `5minute` 6 sessions, `hour`
-~5 months, `4hour` from 2025-11-01; 4h mean-rev and signals are flagged unreliable).
+on `bounds: extended` bars. The default session is 04:00-20:00 ET, because the human's
+TradingView chart shows extended hours (confirmed 2026-12-28). **This is the one exception
+to the "ignore post-close" rule and covers Prime Bands only.** For 4h, pass `hour` bars with
+`--resample 4hour`; never use the broker's `4hour` bars, which start at the wrong times in
+winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 
 | Read | Meaning (light weight) |
 |---|---|

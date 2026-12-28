@@ -21,6 +21,13 @@ Per symbol and interval it reports the upper / mid / lower band, the midline slo
 colour (green = mid above its value 2 bars ago, orange = below), where price sits
 (above upper / upper half / lower half / below lower), the mean-reversion oscillator,
 the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reversal signals.
+
+--table prints the human's behaviour table instead (2026-12-28): one row each for 1m, 5m, 1h
+and 4h, showing which side of the midpoint the 9 SMA is on and what has happened since it got
+there: pushes outside the band, whether the midpoint held in between, and where it is now.
+Usage: python3 tools/prime_bands.py MINUTE_FILE 5MINUTE_FILE [...] --table [--json]
+Files for the same symbol and interval are merged. 1h and 4h are built from the 5-minute bars
+(about 70 trading days are needed for 4h); hour bars are used only if those are too short.
 """
 import json, sys, csv, math, argparse
 import numpy as np
@@ -200,6 +207,111 @@ def analyse(sym, interval, bars, args):
             "sig_up_bars_ago": lu, "sig_down_bars_ago": ld}
 
 
+PUSH_GAP = 3  # bars back inside the band before the next trip outside counts as a new push
+TABLE_FRAMES = (("1m", "minute"), ("5m", "5minute"), ("1h", "hour"), ("4h", "4hour"))
+
+
+def behaviour(h, l, c, up, mid, lo, ma):
+    """What price and its average did since the average last crossed the midpoint.
+
+    A push is a stretch where price closes, or the average sits, beyond the band on the
+    average's side. It ends after PUSH_GAP bars back inside. Returns None without enough data.
+    """
+    i = len(c) - 1
+    if np.isnan(ma[i]) or np.isnan(mid[i]) or ma[i] == mid[i]: return None
+    above = bool(ma[i] > mid[i]); sgn = 1 if above else -1
+    start = i
+    while start > 0 and sgn * (ma[start - 1] - mid[start - 1]) > 0: start -= 1
+    complete = start > 0 and not np.isnan(ma[start - 1]) and not np.isnan(mid[start - 1])
+    band = up if above else lo
+    price_out = sgn * (c - band) > 0; ma_out = sgn * (ma - band) > 0
+    pushes = []  # [first bar, last bar]
+    for k in range(start, i + 1):
+        if not (price_out[k] or ma_out[k]): continue
+        if pushes and k - pushes[-1][1] <= PUSH_GAP: pushes[-1][1] = k
+        else: pushes.append([k, k])
+    outside = bool(price_out[i] or ma_out[i])
+    # latest pullback: between the last two pushes, or since the last one if it has ended
+    pull = None
+    if pushes and not outside: pull = (pushes[-1][1] + 1, i + 1)
+    elif len(pushes) > 1: pull = (pushes[-2][1] + 1, pushes[-1][0])
+    depth = lost = None
+    if pull:
+        s = slice(*pull)
+        depth = float(np.min((ma[s] - mid[s]) / (band[s] - mid[s])))  # 1 = at the band, 0 = at the midpoint
+        lost = bool((sgn * (c[s] - mid[s]) < 0).any())
+    trend = float(sgn * (mid[i] - mid[max(0, i - 10)]))  # midpoint move over 10 bars, in the average's direction
+    return {"side": "above" if above else "below", "start": start, "start_known": complete, "bars": i - start + 1,
+            "pushes": len(pushes), "ma_outside_bars": int(ma_out[start:i + 1].sum()),
+            "price_outside_bars": int(price_out[start:i + 1].sum()),
+            "bars_outside": int((price_out | ma_out)[start:i + 1].sum()),
+            "wick_outside_bars": int((sgn * ((h if above else l) - band) > 0)[start:i + 1].sum()),
+            "outside_now": outside, "price_outside_now": bool(price_out[i]), "ma_outside_now": bool(ma_out[i]),
+            "pullback_depth": None if depth is None else round(depth, 2), "price_lost_mid": lost,
+            "price_wrong_side": bool(sgn * (c[i] - mid[i]) < 0),
+            "mid_moving": "with" if trend > 0 else "against" if trend < 0 else "flat"}
+
+
+def read_behaviour(b):
+    """One plain-English line. Describes what happened; it is not an entry signal."""
+    up = b["side"] == "above"; band = "upper" if up else "lower"
+    word = "Strength" if up else "Weakness"; other = "below" if up else "above"
+    if b["price_wrong_side"]: return f"Side may be flipping: price has closed {other} the midpoint"
+    if not b["pushes"] and b["wick_outside_bars"]: return f"Wicked through the {band} band, no close outside yet"
+    if not b["pushes"]: return f"No push outside the {band} band yet"
+    if b["outside_now"] and b["pushes"] == 1: return f"First push outside the {band} band"
+    if b["price_lost_mid"]: return f"Mixed: price closed {other} the midpoint during the last pullback"
+    if b["pushes"] == 1: return "One push, now back inside with the midpoint holding"
+    drift = "" if b["mid_moving"] == "with" else ", but the midpoint is not " + ("rising" if up else "falling")
+    if b["outside_now"]: return f"{word}: pushing the {band} band again without losing the midpoint{drift}"
+    return f"{word}: {b['pushes']} pushes, back inside with the midpoint holding{drift}"
+
+
+def table_rows(series, args):
+    """series: {(symbol, interval): bars}. One row per symbol for each of the four timeframes."""
+    warm = 200 + args.length + 15; rows = []
+    for sym in dict.fromkeys(s for s, _ in series):
+        for label, interval in TABLE_FRAMES:
+            if interval in ("minute", "5minute"): bars, src = series.get((sym, interval), []), interval
+            else:
+                built = [(resample(series[(sym, k)], MINUTES[interval], args.session), k)
+                         for k in ("5minute", "30minute", "hour") if (sym, k) in series]
+                bars, src = next((x for x in built if len(x[0]) >= warm), max(built, key=lambda x: len(x[0]), default=([], None)))
+            row = {"symbol": sym, "tf": label, "history_bars": len(bars), "source": src}
+            rows.append(row)
+            if len(bars) < warm: continue
+            h, l, c = (np.array([float(b[k]) for b in bars]) for k in ("high_price", "low_price", "close_price"))
+            up, mid, lo, *_ = prime_bands(h, l, c, args.length, args.sd)
+            ma = sma(c, args.ma) if args.ma_type == "sma" else ema(c, args.ma)
+            b = behaviour(h, l, c, up, mid, lo, ma)
+            if b is None: continue
+            row.update(b, since=bars[b.pop("start")]["begins_at"], time=bars[-1]["begins_at"], close=round(float(c[-1]), 4),
+                       ma=round(float(ma[-1]), 4), upper=round(float(up[-1]), 4), mid=round(float(mid[-1]), 4),
+                       lower=round(float(lo[-1]), 4), read=read_behaviour(b))
+    return rows
+
+
+def print_table(rows, args):
+    et = lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ET).strftime("%b %d %H:%M")
+    print(f"Prime Bands behaviour (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma}, session {args.session}, times ET)")
+    print(f"| Symbol | TF | {args.ma} {args.ma_type.upper()} vs midpoint | On that side since | Pushes outside band | Last pullback | Now | Read |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        if "side" not in r:
+            print(f'| {r["symbol"]} | {r["tf"]} | not enough data ({r["history_bars"]} bars) | - | - | - | - | - |'); continue
+        since = ("" if r["start_known"] else "before ") + et(r["since"]) + f' ({r["bars"]} bars)'
+        if r["pullback_depth"] is None: pull = "-"
+        else:
+            d = round(100 * r["pullback_depth"])
+            pull = f'average held {d}% of the way up to the band' if r["side"] == "above" else f'average held {d}% of the way down to the band'
+            pull += "; price closed through midpoint" if r["price_lost_mid"] else "; price held midpoint"
+        pushes = f'{r["pushes"]} ({r["bars_outside"]} of {r["bars"]} bars outside)' if r["pushes"] else "0"
+        now = {(True, True): "price and average outside", (True, False): "price outside", (False, True): "average outside, price back in",
+               (False, False): "inside"}[(r["price_outside_now"], r["ma_outside_now"])]
+        print(f'| {r["symbol"]} | {r["tf"]} | {r["side"].upper()} ({r["ma"]:.2f} vs {r["mid"]:.2f}) | {since} | {pushes} | {pull} | {now} | {r["read"]} |')
+    print("The newest 1h and 4h bars may still be forming, so those rows can change until the bar closes.")
+
+
 def load(path, session="ext", target=None):
     if path.endswith(".csv"):
         if target: sys.exit("--resample needs JSON input")
@@ -228,12 +340,23 @@ def load(path, session="ext", target=None):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+"); ap.add_argument("--length", type=int, default=50)
-    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=14)
+    ap.add_argument("--sd", type=int, default=3, choices=[1, 2, 3]); ap.add_argument("--ma", type=int, default=None, help="default 14, or 9 with --table")
     ap.add_argument("--ma-type", choices=["sma", "ema"], default="sma")
     ap.add_argument("--session", choices=["ext", "pre", "rth"], default="ext")
     ap.add_argument("--resample", choices=["hour", "4hour"], default=None)
+    ap.add_argument("--table", action="store_true", help="four-timeframe behaviour table")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+    if args.ma is None: args.ma = 9 if args.table else 14
+    if args.table:
+        if args.resample: sys.exit("--table builds its own 1-hour and 4-hour bars; drop --resample")
+        merged = {}
+        for f in args.files:
+            for s, iv, b in load(f, args.session): merged.setdefault((s, iv), {}).update((x["begins_at"], x) for x in b)
+        rows = table_rows({k: [v[t] for t in sorted(v)] for k, v in merged.items()}, args)
+        if args.json: print(json.dumps(rows, indent=1))
+        else: print_table(rows, args)
+        sys.exit()
     out = [analyse(s, iv, b, args) for f in args.files for s, iv, b in load(f, args.session, args.resample) if len(b) > args.length + 20]
     if args.json:
         print(json.dumps(out, indent=1)); sys.exit()

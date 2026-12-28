@@ -172,6 +172,13 @@ winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 | Price outside the bands | Strong trend, not a reversal call (fading it had no edge in a Dec 2026 test): don't fade it just because it is outside, and don't chase it either |
 | ChartPrime sig up / sig down | Ignore as a stand-alone signal (no edge in the same test) |
 
+**Behaviour table (human request 2026-12-28):** add `--table` with a `minute` file and about 70 trading
+days of `5minute` files to get one row each for 1m, 5m, 1h and 4h: which side of the midpoint the
+**9 SMA** is on, since when, how many times it pushed outside the band, whether the midpoint held
+between pushes, and where it is now. The human reads "outside the band, back in, midpoint held,
+outside again" as strength (mirrored below the midpoint). It describes what happened; it stays a
+light factor and is not an entry signal.
+
 Report it in one short line per name: `PB 4h/1h/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
 
 ## Short check (every bearish candidate)

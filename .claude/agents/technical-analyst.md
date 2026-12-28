@@ -175,7 +175,8 @@ winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 **Behaviour table (human request 2026-12-28):** add `--table` with a `minute` file and about 70 trading
 days of `5minute` files to get one row each for 1m, 5m, 1h and 4h: which side of the midpoint the
 **9 SMA** is on, since when, how many times it pushed outside the band, whether the midpoint held
-between pushes, and where it is now. The human reads "outside the band, back in, midpoint held,
+between pushes, where it is now, and a **My read** column (human request 2026-12-28) that interprets the
+behaviour on that timeframe. Change that read by hand if the chart shows something the rule misses. The human reads "outside the band, back in, midpoint held,
 outside again" as strength (mirrored below the midpoint). It describes what happened; it stays a
 light factor and is not an entry signal.
 

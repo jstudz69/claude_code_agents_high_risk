@@ -267,6 +267,28 @@ def read_behaviour(b):
     return f"{word}: {b['pushes']} pushes, back inside with the midpoint holding{drift}"
 
 
+def interpret(b):
+    """The agent's behaviour read for one timeframe: what the behaviour suggests, not just what happened."""
+    up = b["side"] == "above"
+    trend, bounce = ("Uptrend", "Weak bounce") if up else ("Downtrend", "Weak dip")
+    word, against = ("Strength", "down") if up else ("Weakness", "up")
+    toward = b["mid_moving"] == "with"; long_push = b["bars_outside"] >= 10
+    if b["price_wrong_side"]: return f"Turning {against}? Price crossed first, the average has not confirmed"
+    if b["price_lost_mid"]: return "Choppy: pushes are not holding, so neither side is in control"
+    if b["pushes"] >= 2:
+        if b["pullback_depth"] < 0.2: return f"{trend} barely held: the last pullback nearly reached the midpoint"
+        if not toward: return f"{trend} stalling: still pushing, but the midpoint has stopped following"
+        if b["outside_now"]: return f"{word} building: pullbacks hold and it keeps pushing"
+        return f"{trend} intact but resting: another push would confirm it"
+    if b["pushes"] == 1:
+        if b["outside_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else "Breakout attempt: needs a pullback that holds"
+        return f"{trend} cooling: pressure is easing, but it has not reversed" if long_push else "First pullback: holding the midpoint so far"
+    if not toward: return f"{bounce}: the average crossed, but the midpoint is not following"
+    if b["wick_outside_bars"]: return "Testing the band: needs a close outside"
+    if b["bars"] <= 12: return "Too early: just crossed, nothing proven"
+    return f"Mild {trend.lower()}: right side of the midpoint, but no push behind it"
+
+
 def table_rows(series, args):
     """series: {(symbol, interval): bars}. One row per symbol for each of the four timeframes."""
     warm = 200 + args.length + 15; rows = []
@@ -287,18 +309,18 @@ def table_rows(series, args):
             if b is None: continue
             row.update(b, since=bars[b.pop("start")]["begins_at"], time=bars[-1]["begins_at"], close=round(float(c[-1]), 4),
                        ma=round(float(ma[-1]), 4), upper=round(float(up[-1]), 4), mid=round(float(mid[-1]), 4),
-                       lower=round(float(lo[-1]), 4), read=read_behaviour(b))
+                       lower=round(float(lo[-1]), 4), read=read_behaviour(b), my_read=interpret(b))
     return rows
 
 
 def print_table(rows, args):
     et = lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ET).strftime("%b %d %H:%M")
     print(f"Prime Bands behaviour (length {args.length}, {args.sd} SD, {args.ma_type.upper()} {args.ma}, session {args.session}, times ET)")
-    print(f"| Symbol | TF | {args.ma} {args.ma_type.upper()} vs midpoint | On that side since | Pushes outside band | Last pullback | Now | Read |")
-    print("|---|---|---|---|---|---|---|---|")
+    print(f"| Symbol | TF | {args.ma} {args.ma_type.upper()} vs midpoint | On that side since | Pushes outside band | Last pullback | Now | What happened | My read |")
+    print("|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         if "side" not in r:
-            print(f'| {r["symbol"]} | {r["tf"]} | not enough data ({r["history_bars"]} bars) | - | - | - | - | - |'); continue
+            print(f'| {r["symbol"]} | {r["tf"]} | not enough data ({r["history_bars"]} bars) | - | - | - | - | - | - |'); continue
         since = ("" if r["start_known"] else "before ") + et(r["since"]) + f' ({r["bars"]} bars)'
         if r["pullback_depth"] is None: pull = "-"
         else:
@@ -308,7 +330,7 @@ def print_table(rows, args):
         pushes = f'{r["pushes"]} ({r["bars_outside"]} of {r["bars"]} bars outside)' if r["pushes"] else "0"
         now = {(True, True): "price and average outside", (True, False): "price outside", (False, True): "average outside, price back in",
                (False, False): "inside"}[(r["price_outside_now"], r["ma_outside_now"])]
-        print(f'| {r["symbol"]} | {r["tf"]} | {r["side"].upper()} ({r["ma"]:.2f} vs {r["mid"]:.2f}) | {since} | {pushes} | {pull} | {now} | {r["read"]} |')
+        print(f'| {r["symbol"]} | {r["tf"]} | {r["side"].upper()} ({r["ma"]:.2f} vs {r["mid"]:.2f}) | {since} | {pushes} | {pull} | {now} | {r["read"]} | {r["my_read"]} |')
     print("The newest 1h and 4h bars may still be forming, so those rows can change until the bar closes.")
 
 

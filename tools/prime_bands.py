@@ -22,13 +22,13 @@ colour (green = mid above its value 2 bars ago, orange = below), where price sit
 (above upper / upper half / lower half / below lower), the mean-reversion oscillator,
 the last price-MA (default SMA 14) vs midline cross and the last ChartPrime reversal signals.
 
---table prints the human's behaviour table instead (2026-12-28): one row each for 1m, 5m, 1h
+--table prints the human's behaviour table instead (2026-12-28): one row each for 1m, 5m, 30m
 and 4h, showing which side of the midpoint the 9 SMA is on and what has happened since it got
 there: pushes into the overbought / oversold zone or outside the band, whether the midpoint held in between, and where it is now.
 Usage: python3 tools/prime_bands.py MINUTE_FILE 5MINUTE_FILE [...] --table [--json]
 The zone runs from the indicator's 2 SD band to its 3 SD band (2/3 of --sd in general).
-Files for the same symbol and interval are merged. 1h and 4h are built from the 5-minute bars
-(about 70 trading days are needed for 4h); hour bars are used only if those are too short.
+Files for the same symbol and interval are merged. 30m and 4h are built from the 5-minute bars
+(about 70 trading days are needed for 4h); 30-minute or hour bars are used only if those are too short.
 """
 import json, sys, csv, math, argparse
 import numpy as np
@@ -209,7 +209,7 @@ def analyse(sym, interval, bars, args):
 
 
 PUSH_GAP = 3  # bars back out of the zone before the next trip into it counts as a new push
-TABLE_FRAMES = (("1m", "minute"), ("5m", "5minute"), ("1h", "hour"), ("4h", "4hour"))
+TABLE_FRAMES = (("1m", "minute"), ("5m", "5minute"), ("30m", "30minute"), ("4h", "4hour"))
 
 
 def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo):
@@ -302,7 +302,7 @@ def table_rows(series, args):
             if interval in ("minute", "5minute"): bars, src = series.get((sym, interval), []), interval
             else:
                 built = [(resample(series[(sym, k)], MINUTES[interval], args.session), k)
-                         for k in ("5minute", "30minute", "hour") if (sym, k) in series]
+                         for k in ("5minute", "30minute", "hour") if (sym, k) in series and MINUTES[k] <= MINUTES[interval]]
                 bars, src = next((x for x in built if len(x[0]) >= warm), max(built, key=lambda x: len(x[0]), default=([], None)))
             row = {"symbol": sym, "tf": label, "history_bars": len(bars), "source": src}
             rows.append(row)
@@ -337,7 +337,7 @@ def print_table(rows, args):
         now = {(True, True): "price and average outside", (True, False): "price outside", (False, True): "average outside, price back in",
                (False, False): "in the zone" if r["pressing_now"] else "inside"}[(r["price_outside_now"], r["ma_outside_now"])]
         print(f'| {r["symbol"]} | {r["tf"]} | {r["side"].upper()} ({r["ma"]:.2f} vs {r["mid"]:.2f}) | {since} | {pushes} | {pull} | {now} | {r["read"]} | {r["my_read"]} |')
-    print("The newest 1h and 4h bars may still be forming, so those rows can change until the bar closes.")
+    print("The newest 30m and 4h bars may still be forming, so those rows can change until the bar closes.")
 
 
 def load(path, session="ext", target=None):
@@ -377,7 +377,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     if args.ma is None: args.ma = 9 if args.table else 14
     if args.table:
-        if args.resample: sys.exit("--table builds its own 1-hour and 4-hour bars; drop --resample")
+        if args.resample: sys.exit("--table builds its own 30-minute and 4-hour bars; drop --resample")
         merged = {}
         for f in args.files:
             for s, iv, b in load(f, args.session): merged.setdefault((s, iv), {}).update((x["begins_at"], x) for x in b)

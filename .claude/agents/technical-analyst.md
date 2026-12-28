@@ -153,7 +153,7 @@ ATRs) needed to reach it, plus days to the 14-DTE exit.
 
 ## Prime Bands (ChartPrime) - one light factor (human rule 2026-12-14)
 
-The human watches **Prime Bands 50 / 3** on 1m, 5m, 1h and 4h. **Do not over-index on
+The human watches **Prime Bands 50 / 3** on 1m, 5m, 30m and 4h (30m replaced 1h on 2026-12-28). **Do not over-index on
 it**: it is one input among trend, key levels, VWAP, the 1-hour 200 SMA, volume,
 relative strength and the team inputs. It never blocks or makes a trade on its own,
 and it gets no more weight than any other single factor.
@@ -167,13 +167,13 @@ winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 
 | Read | Meaning (light weight) |
 |---|---|
-| Midline colour / side on 1h, 4h | Trend context, same as any MA slope |
+| Midline colour / side on 30m, 4h | Trend context, same as any MA slope |
 | 1m SMA(14) crossing the 1m midline | The human's preferred timing cue on an entry that already stands on other evidence |
 | Price outside the bands | Strong trend, not a reversal call (fading it had no edge in a Dec 2026 test): don't fade it just because it is outside, and don't chase it either |
 | ChartPrime sig up / sig down | Ignore as a stand-alone signal (no edge in the same test) |
 
 **Behaviour table (human request 2026-12-28):** add `--table` with a `minute` file and about 70 trading
-days of `5minute` files to get one row each for 1m, 5m, 1h and 4h: which side of the midpoint the
+days of `5minute` files to get one row each for 1m, 5m, 30m and 4h: which side of the midpoint the
 **9 SMA** is on, since when, how many times it pushed into the overbought/oversold zone
 (between the 2 SD and 3 SD bands) or outside the band, whether the midpoint held
 between pushes, where it is now, and a **My read** column (human request 2026-12-28) that interprets the
@@ -181,7 +181,7 @@ behaviour on that timeframe. Change that read by hand if the chart shows somethi
 midpoint held, pushes again" as strength (mirrored below the midpoint). It describes what happened; it stays a
 light factor and is not an entry signal.
 
-Report it in one short line per name: `PB 4h/1h/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
+Report it in one short line per name: `PB 4h/30m/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
 
 ## Short check (every bearish candidate)
 

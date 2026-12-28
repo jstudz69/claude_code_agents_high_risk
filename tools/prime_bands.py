@@ -214,11 +214,12 @@ def analyse(sym, interval, bars, args):
             "sig_up_bars_ago": lu, "sig_down_bars_ago": ld}
 
 
+EARLY_BARS = 12  # a leg this short is still too new to judge
 PUSH_GAP = 3  # bars back out of the zone before the next trip into it counts as a new push
 TABLE_FRAMES = (("1m", "minute"), ("5m", "5minute"), ("30m", "30minute"), ("4h", "4hour"))
 
 
-def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo):
+def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo, with_previous=True):
     """What price and its average did since the average last crossed the midpoint.
 
     A push is a stretch where price closes, or the average sits, in the overbought zone (oversold
@@ -250,6 +251,13 @@ def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo):
         s = slice(*pull)
         depth = float(np.min((ma[s] - mid[s]) / (band[s] - mid[s])))  # 1 = at the band, 0 = at the midpoint
         lost = bool((sgn * (c[s] - mid[s]) < 0).any())
+    # how deep the average got into the zone on this side: 0 = at the zone's edge, 1 = at the band, negative = never got in
+    span = slice(start, i + 1)
+    reach = float(np.max(sgn * (ma[span] - edge[span]) / np.abs(band[span] - edge[span])))
+    before = None
+    if with_previous and complete:  # the leg on the other side that just ended
+        cut = [x[:start] for x in (h, l, c, up, mid, lo, ma, zone_up, zone_lo)]
+        before = behaviour(*cut, with_previous=False)
     trend = float(sgn * (mid[i] - mid[max(0, i - 10)]))  # midpoint move over 10 bars, in the average's direction
     return {"side": "above" if above else "below", "start": start, "start_known": complete, "bars": i - start + 1,
             "pushes": len(pushes), "pushes_outside": sum(p[2] for p in pushes), "pressing_now": pressing,
@@ -260,8 +268,16 @@ def behaviour(h, l, c, up, mid, lo, ma, zone_up, zone_lo):
             "wick_zone_bars": int((sgn * ((h if above else l) - edge) > 0)[start:i + 1].sum()),
             "outside_now": outside, "price_outside_now": bool(price_out[i]), "ma_outside_now": bool(ma_out[i]),
             "pullback_depth": None if depth is None else round(depth, 2), "price_lost_mid": lost,
+            "ma_zone_reach": round(reach, 2),
+            "previous_leg_weak": bool(before and before["bars"] > EARLY_BARS and is_weak(before)),
             "price_wrong_side": bool(sgn * (c[i] - mid[i]) < 0),
             "mid_moving": "with" if trend > 0 else "against" if trend < 0 else "flat"}
+
+
+def is_weak(b):
+    """Technically above (or below) the midpoint, but with little behind it (human's example, HD 1m, 2026-12-28):
+    nothing went outside the band and the average got less than halfway into the zone."""
+    return not b["pushes_outside"] and b["ma_zone_reach"] < 0.5
 
 
 def read_behaviour(b):
@@ -285,6 +301,10 @@ def interpret(b):
     toward = b["mid_moving"] == "with"; long_push = b["bars_in_zone_or_outside"] >= 10
     if b["price_wrong_side"]: return f"Turning {against}? Price crossed first, the average has not confirmed"
     if b["price_lost_mid"]: return f"Choppy: pushes {way} are not holding, so neither side is in control"
+    settled = b["bars"] > EARLY_BARS and (b["pushes"] != 1 or not b["pressing_now"])  # a first push still under way gets its chance
+    if settled and is_weak(b) and (b["pushes"] or toward):
+        got = "barely got into" if b["pushes"] else "only wicked into" if b["wick_zone_bars"] else "never reached"
+        return f"{side.capitalize()} but weak: {got} the {zone} zone, so there is little push {way} behind it"
     if b["pushes"] >= 2:
         if b["pullback_depth"] < 0.2: return f"{trend} barely held: the last pullback nearly reached the midpoint"
         if not toward: return f"{trend} stalling: still pushing, but the midpoint has stopped following"
@@ -295,10 +315,10 @@ def interpret(b):
             return f"{trend} easing: back inside the band, but still in the {zone} zone"
         if b["pressing_now"]: return f"{trend} running hard: no pullback to test it yet" if long_push else f"First push {way}: needs a pullback that holds"
         return f"{trend} cooling: the push {way} is easing, but it has not reversed" if long_push else f"First pullback {against} after a push {way}: holding the midpoint so far"
+    if b["previous_leg_weak"] and b["bars"] <= EARLY_BARS: return f"Just crossed {way} after a weak push {against}: needs a push {way} to confirm"
     if not toward: return f"{bounce}: the average crossed {side} the midpoint, but the midpoint is not {rising}"
     if b["wick_zone_bars"]: return f"Testing the {zone} zone: needs a close there to confirm the move {way}"
-    if b["bars"] <= 12: return f"Too early: just crossed {way}, nothing proven"
-    return f"Mild {trend.lower()}: {side} the midpoint, but no push {way} behind it"
+    return f"Too early: just crossed {way}, nothing proven"
 
 
 def frame_bars(series, sym, interval, args, need):

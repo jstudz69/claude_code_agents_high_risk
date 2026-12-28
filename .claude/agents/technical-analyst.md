@@ -177,7 +177,9 @@ days of `5minute` files to get one row each for 1m, 5m, 30m and 4h: which side o
 **9 SMA** is on, since when, how many times it pushed into the overbought/oversold zone
 (between the 2 SD and 3 SD bands) or outside the band, whether the midpoint held
 between pushes, where it is now, and a **My read** column (human request 2026-12-28) that interprets the
-behaviour on that timeframe. Change that read by hand if the chart shows something the rule misses. The human reads "into the zone or outside the band, back out,
+behaviour on that timeframe. **Above but weak / below but weak** (human request 2026-12-28) means the
+9 SMA is on that side, but nothing went outside the band and the average got less than halfway into the zone; a cross
+right after such a leg is labelled too. It counts as half a match at most. Change that read by hand if the chart shows something the rule misses. The human reads "into the zone or outside the band, back out,
 midpoint held, pushes again" as strength (mirrored below the midpoint). It describes what happened; it stays a
 light factor and is not an entry signal.
 

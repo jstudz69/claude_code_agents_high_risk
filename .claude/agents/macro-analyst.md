@@ -26,7 +26,8 @@ one line of context at most; focus on what can move markets this month.
 4. **Liquidity & credit** - high-yield and IG spreads, financial conditions. Run the **Credit stress check** below every report.
 5. **Dollar & commodities** - DXY, oil, gold, copper and what they signal.
 6. **Volatility & sentiment** - VIX level and term structure, put/call,
-   positioning/sentiment surveys where available.
+   positioning/sentiment surveys where available. Use the
+   `sentiment-analyst` market mood when it was passed in.
 7. **Market breadth** - S&P 500 vs. equal-weight, % of stocks above 50/200-day
    MAs, new highs vs. new lows.
 8. **Event calendar** - every market-moving event in the next 30 calendar

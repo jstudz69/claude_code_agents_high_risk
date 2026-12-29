@@ -27,6 +27,7 @@ newest notes in chat or ask for them):
 | `sector-analyst` ranking | Longs only in the 2-3 strongest groups (strong stock in a strong sector); shorts only in the 2-3 weakest (weak in weak). Each play names its sector and rank. |
 | `fundamentals-analyst` | Catalyst and event risk for each name: earnings date, analyst changes, news. No day trade across a same-day earnings release; short squeeze / borrow flags carried over. |
 | `technical-analyst` | Daily levels (20/50-day averages, breakout/breakdown levels, swing highs/lows) added to your level map; their swing direction is your preferred intraday direction. |
+| `sentiment-analyst` | Names whose social attention is spiking, and why. A pump flag means no long. |
 | `macro-analyst` | Tape grade and VIX regime for sizing; scheduled data times. |
 
 **Day trades are allowed when the boss has frozen swing entries** (tape RED,

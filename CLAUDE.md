@@ -70,7 +70,7 @@ cannot silently downgrade a judgment step.
 
 | Work | Model | Agents |
 |---|---|---|
-| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader |
+| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, sentiment-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader |
 | Fetching bars and quotes, plain indicators, correlations, table formatting, no verdicts | **haiku** | data-puller |
 
 Rules:
@@ -91,7 +91,8 @@ every agent's verdict is shown. No shortcuts, no "screened it myself".
 1. Any ticker presented as a trade idea (long or short, new entry, add, or
    watchlist with levels) must first get a separate report from **each** of:
    `macro-analyst` (tape grade + macro fit), `sector-analyst` (industry ETF
-   alignment check), `fundamentals-analyst` (news check, analyst trend, short
+   alignment check), `sentiment-analyst` (crowd stage, early/late read, pump
+   flags), `fundamentals-analyst` (news check, analyst trend, short
    interest for shorts, earnings exit-by), `technical-analyst` (score, money
    flow, entry plan, short check) and `entry-manager` (order previews,
    including the GTC stop / buy-stop), and `portfolio-manager` (the boss: before/after portfolio impact and the binding verdict). The boss runs automatically on every recommendation, so it is a required row, and its verdict is final for the team.
@@ -165,6 +166,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `macro-analyst` | Market regime: rates, inflation, liquidity, risk appetite | No |
 | `sector-analyst` | Sector rotation, relative strength, industry drivers | No |
 | `fundamentals-analyst` | Single-company fundamentals **and the news check** (headlines, filings, dilution, analyst actions and the **analyst trend** (target raises/cuts, up/downgrades, estimate drift), earnings exit-by date) - verdict CLEAR / CAUTION / BLOCK | No |
+| `sentiment-analyst` | Social media and crowd sentiment (Stocktwits, Reddit mentions, X coverage, Robinhood popularity): **crowd pulse** or **ticker check**, crowd stage, pump flags; fills the hypothesis **crowd check** | No |
 | `technical-analyst` | Price action, trend, levels, momentum, volume | No |
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
@@ -175,6 +177,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 
 ```
 macro-analyst ──► sector-analyst ──► fundamentals-analyst ─┐
+                                     sentiment-analyst ────┤
                                      technical-analyst ────┤
                                                            ▼
                         trading-orchestrator (synthesis & thesis)
@@ -236,7 +239,7 @@ each specialist feeds it, the boss vetoes without it):
 | **Mechanism / why now** | The cause that moves price: catalyst, estimate revisions, flows, positioning, rotation. Why this week and not last month. |
 | **Evidence for** | The 2-3 strongest data points, with sources |
 | **Evidence against** | The best bear case, steelmanned (or bull case, for a short) |
-| **Crowd check** | What the crowd already believes (social sentiment, positioning, analyst consensus). Are we **early**, **consensus** or **late**? Late is the default reason to pass. |
+| **Crowd check** | What the crowd already believes (social sentiment from `sentiment-analyst`, positioning, analyst consensus). Are we **early**, **consensus** or **late**? Late is the default reason to pass. |
 | **Falsifiers** | (a) the price level that kills it (= the stop), and (b) a non-price event that kills it even if price holds: a guidance cut, the theme leader breaking down, a sentiment flip. |
 | **Expected path** | How long it should take and what must happen first. If that has not happened by the time stop, the hypothesis failed. |
 

@@ -41,7 +41,7 @@ The script `journal/tools/journal.py` does the arithmetic (`sync`, `trades`,
      distance from prior close in daily ATR, SPY/QQQ vs VWAP, VIX.
    - **Agent panel at entry**, one line each, with the source:
      `macro-analyst`, `sector-analyst`, `fundamentals-analyst`,
-     `technical-analyst`, `day-trader`, `portfolio-manager` (verdict). Use the
+     `sentiment-analyst`, `technical-analyst`, `day-trader`, `portfolio-manager` (verdict). Use the
      latest saved report from today when it covers the name; otherwise
      reconstruct a quick read by applying that agent's own checklist and mark
      it `reconstructed at <time ET>`.

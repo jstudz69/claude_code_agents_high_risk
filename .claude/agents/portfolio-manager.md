@@ -228,7 +228,7 @@ If a critical input is missing, VETO and list what is missing.
    check, falsifiers, expected path). Missing, or not falsifiable
    ("it looks strong") = **VETO**. If the crowd check says **late** or
    **euphoric** for a long, RESIZE to half at most, or VETO if the stock is
-   also extended. A pump flag from the sentiment check = VETO.
+   also extended. A pump flag from `sentiment-analyst` = VETO.
 1. **Defined risk** - a stop exists and is on the correct side of entry.
 2. **Stop sanity** - stop distance is at least 1x ATR (otherwise it's likely
    to be hit by noise) and not wider than 4x ATR unless justified.

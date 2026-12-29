@@ -1,7 +1,7 @@
 # claude_code_agents_high_risk
 
 The **high-risk** version of [`claude_code_agents`](https://github.com/jstudz69/claude_code_agents):
-the same 7-agent team for swing trades held 1 to 30 days, retuned to hunt
+the same core team, plus extra agents, for swing trades held 1 to 30 days, retuned to hunt
 aggressive, asymmetric setups.
 
 > ⚠️ This team takes bigger, more volatile bets: long **and short** stock on
@@ -31,6 +31,7 @@ aggressive, asymmetric setups.
 | Macro analyst | `.claude/agents/macro-analyst.md` | Market regime |
 | Sector analyst | `.claude/agents/sector-analyst.md` | Sector rotation and candidates |
 | Fundamentals analyst | `.claude/agents/fundamentals-analyst.md` | Single-stock business and valuation |
+| Sentiment analyst | `.claude/agents/sentiment-analyst.md` | What social media is saying: crowd stage, early or late, pump flags |
 | Technical analyst | `.claude/agents/technical-analyst.md` | Trend, levels, momentum, ATR |
 | Entry manager | `.claude/agents/entry-manager.md` | Order previews (never places orders) |
 | Portfolio manager (**boss**) | `.claude/agents/portfolio-manager.md` | Exposure, sizing; **binding approve / resize / veto**; exit orders; writes the **BOSS SUMMARY** shown first on every answer |
@@ -53,6 +54,7 @@ Then ask, for example:
 
 - `Full analysis on NVDA, long`
 - `What sectors look best right now? Find me 2 long candidates`
+- `Use the sentiment-analyst agent: what is social media saying about the market?`
 - `Just the macro regime today` (the orchestrator will call only the macro analyst)
 
 You can also call any specialist directly from a normal session:

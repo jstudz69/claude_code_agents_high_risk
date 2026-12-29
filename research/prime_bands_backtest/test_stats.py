@@ -89,12 +89,33 @@ def test_load_baseline(events_dir=ps.EVENTS):
     return f"holdout starts {first}; loaded rows (default, clean_only): {sizes}"
 
 
+def test_setup_support(events_dir=ps.EVENTS):
+    """load('setup'), the agreement baseline by hand, late-entry and exit-rule outcomes."""
+    for tf in ("1m", "5m"):
+        d = ps.load("setup", tf, events_dir=events_dir)
+        first, _ = ps.split_dates(tf, events_dir)
+        b = pd.read_parquet(f"{events_dir}/baseline_agree_by_date.parquet")
+        s = d[d.is_strategy & d.ret_30m.notna()]
+        assert s.splitagree_30m.notna().all()
+        for _, r in s.sample(15, random_state=2).iterrows():
+            k = b[(b.symbol == r.symbol) & (b.tf == tf) & (b.session == r.session) & (b.horizon == "30m") & (b.agree_dir == r.direction)
+                  & ((b.date < first) == (r.split == "discovery"))]
+            assert np.isclose(r.splitagree_30m, k.sum_bps.sum() / k.n.sum())
+        assert np.allclose(ps.excess(s, "30m", base="agree"), s.ret_30m - s.splitagree_30m)
+        x = s[s.ret_late3_30m.notna()]
+        assert np.allclose(ps.excess(x, "late3_30m"), x.ret_late3_30m - x.direction * x.splitbase_30m)
+        assert ps.excess(s, "mid_epi").equals(s.ret_mid_epi)
+        t = ps.cell_table(s, ["direction"], "mid_epi", min_events=20, min_days=5)
+        assert t.d_net2.notna().all()
+    return "both triggers"
+
+
 if __name__ == "__main__":
     fails = 0
     ev = sys.argv[2] if len(sys.argv) > 2 else ps.EVENTS
-    for t in (test_bh_and_minimums, test_false_positive_rate, test_known_effect, test_null_rarely_holds, test_load_baseline):
+    for t in (test_bh_and_minimums, test_false_positive_rate, test_known_effect, test_null_rarely_holds, test_load_baseline, test_setup_support):
         try:
-            print("PASS", t.__name__, t(ev) if t is test_load_baseline else t(), flush=True)
+            print("PASS", t.__name__, t(ev) if t in (test_load_baseline, test_setup_support) else t(), flush=True)
         except Exception as e:
             fails += 1
             print("FAIL", t.__name__, type(e).__name__, e, flush=True)

@@ -1,6 +1,7 @@
 """Tests for pb_engine. `python test_engine.py [--bars DIR] [--symbols NVDA XOM]`; pytest also works (synthetic only).
 With --bars, every test also runs on the real store."""
 import argparse
+import importlib.util
 import json
 import os
 import sys
@@ -14,6 +15,7 @@ import prime_bands as ref
 import synth
 
 SAMPLE = "/tmp/claude-tool-results/ec094013-59ac-51a0-b438-600ad85bffe2/mcp-Robhinhood-get_equity_historicals-diawwuakomgx-dd43106c.txt"
+SCAN = "/tmp/chk/pb_pr3.py"  # the live scan (PR 3)
 SIZE = {"minute": 1, "5minute": 5, "hour": 60}
 KEY = ["tf", "event_t", "direction"]
 _cache = {}
@@ -84,7 +86,7 @@ def check_both(src, change, asof_from_cut, n, seed):
             new = rerun(store, sym, cut, change)
             ctx = pe.make_context(new)
             r = pe.run_symbol(sym, new[sym], ctx, {"1m": cut, "5m": cut} if asof_from_cut else None)
-            for k, key in (("cross", KEY), ("cross14", KEY), ("outside", KEY + ["target"]), ("reentry", KEY + ["target"])):
+            for k, key in (("cross", KEY), ("cross14", KEY), ("outside", KEY + ["target"]), ("reentry", KEY + ["target"]), ("setup", KEY)):
                 rows += same_features(full[sym][k], r[k], cut, key)
             cuts_n += 1
             if not asof_from_cut:
@@ -460,6 +462,284 @@ def test_added_cross_features(src="synthetic"):
     return f"{n} crosses, {rides} previous rides"
 
 
+def scan_module():
+    """The live scan, with its slow prime_bands swapped for the engine's (proved equal in test_bands_equal_reference)."""
+    spec = importlib.util.spec_from_file_location("pb_pr3", SCAN)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.prime_bands = lambda h, l, c, length=50, sd=3: (*pe.bands(h, l, c, length, sd)[:3], None, None, None, None)
+    return m
+
+
+def scan_state(m, store_js, sym, T):
+    """What the live scan prints when run at T: {trigger: +1 / -1} for rows FIRED on the newest bar, and its series."""
+    series = {(sym, iv): js[:np.searchsorted(e, T, side="right")] for iv, (js, e) in store_js.items()}
+    # live, the broker also returns the 5m bar still forming: build it from the 1m bars ended by T
+    done = store_js["5minute"][1]
+    done = done[done <= T][-1]
+    form = [b for b, e in zip(series[(sym, "minute")][-5:], store_js["minute"][1][:len(series[(sym, "minute")])][-5:]) if e - 1 >= T - T % 5 >= done]
+    if form and T % 5:
+        t0 = pd.Timestamp(form[0]["begins_at"]).floor("5min").isoformat()
+        series[(sym, "5minute")] = series[(sym, "5minute")] + [{"begins_at": t0, "open_price": form[0]["open_price"], "close_price": form[-1]["close_price"],
+                                    "high_price": max(b["high_price"] for b in form), "low_price": min(b["low_price"] for b in form)}]
+    a = argparse.Namespace(length=50, sd=3, ma=9, ma_type="sma", session="ext", within=6)
+    rows, skipped = m.scan_rows(series, a)
+    return {r["trigger"]: (1 if r["side"] == "LONG" else -1) for r in rows if r["status"] == "FIRED" and r["bars_ago"] == 0}, skipped, series
+
+
+def scan_js(raw):
+    out = {}
+    for iv in ("minute", "5minute", "hour"):
+        d = raw[iv]
+        e = bar_end(d, iv)
+        keep = (e - SIZE[iv]) % 1440 // 240 >= 1
+        keep &= (e - SIZE[iv]) % 1440 < 1200
+        js = [{"begins_at": t.isoformat(), "open_price": o, "high_price": h, "low_price": l, "close_price": c}
+              for t, o, h, l, c in d.loc[keep, ["ts_utc", "open", "high", "low", "close"]].itertuples(index=False)]
+        out[iv] = (js, e[keep])
+    return out
+
+
+def scan_compare(src, n, seed=21):
+    """Counts comparing the scan at T with the table, over n sampled events per trigger and symbol."""
+    m = scan_module()
+    store, syms, full, _ = world(src)
+    rng = np.random.default_rng(seed)
+    c = dict(events=0, reentry_equal=0, compared=0, live_differs=0, closed_differs=0, fired=0, boundary_live=0)
+    for sym in syms:
+        js = scan_js(store[sym])
+        for tf, iv in (("1m", "minute"), ("5m", "5minute")):
+            ev = full[sym]["setup"].query("tf == @tf")
+            for j in rng.choice(ev.index, min(n, len(ev)), replace=False):
+                r = ev.loc[j]
+                fired, skipped, series = scan_state(m, js, sym, int(r.event_t))
+                b = series[(sym, iv)]
+                h, l, cl = (np.array([x[k] for x in b]) for k in ("high_price", "low_price", "close_price"))
+                up, _, lo = pe.bands(h, l, cl)[:3]
+                ago, outside = m.reentry(m.sma(cl, 9), up, lo, int(r.direction))
+                c["events"] += 1
+                c["reentry_equal"] += ago == 0 and (outside == r.ep_bars or r.ep_left_censored)
+                if r.agree_state is None or pd.isna(r.agree_state) or any(tf in q for q in skipped):
+                    continue
+                now = fired.get(tf) == r.direction
+                c["compared"] += 1
+                c["fired"] += now
+                c["live_differs"] += now != (r.agree_state_live == "both_with")
+                c["closed_differs"] += now != (r.agree_state == "both_with")
+    return c
+
+
+def test_trigger_matches_live_scan(src="synthetic"):
+    """The PR 3 scan run on bars ended by T: reentry() reports bars_ago 0 and the same bars outside for EVERY event, and
+    FIRED in the event's direction whenever agree_state_live says both_with (it uses the forming larger bar)."""
+    if not os.path.exists(SCAN):
+        return "skipped: scan file not present"
+    c = scan_compare(src, 25)
+    assert c["reentry_equal"] == c["events"], c
+    assert c["live_differs"] <= 0.04 * c["compared"], c
+    assert c["fired"] > 0
+    return str(c)
+
+
+def test_setup_trigger_and_agreement(src="synthetic"):
+    """Every trigger, agreement state, episode fact and first_today / minutes-since rebuilt with a plain loop."""
+    _, syms, full, _ = world(src)
+    n = 0
+    for sym in syms:
+        fr = full[sym]["frames"]
+        for tf in ("1m", "5m"):
+            f, ev = fr[tf], full[sym]["setup"].query("tf == @tf").set_index("event_t")
+            seen, prev, exp = set(), {}, []
+            for i in range(pe.WARM, f.n):
+                d = 1 if f.sma9[i - 1] < f.lo[i - 1] and f.sma9[i] >= f.lo[i] else -1 if f.sma9[i - 1] > f.up[i - 1] and f.sma9[i] <= f.up[i] else 0
+                if not d:
+                    continue
+                T, last = f.end[i], prev.get(d)
+                prev[d] = T
+                if T % 1440 > f.close_mod[i] - 5:
+                    continue
+                exp.append(T)
+                r = ev.loc[T]
+                assert r.direction == d
+                s = []
+                for k in pe.SETUP_TFS[tf]:
+                    g = fr[k]
+                    j = int(np.count_nonzero(g.end <= T)) - 1
+                    s.append(0 if j < 0 or np.isnan(g.mid[j]) else 1 if g.sma9[j] > g.mid[j] else -1)
+                state = None if 0 in s else "both_with" if s == [d, d] else "both_against" if s == [-d, -d] else "mixed"
+                assert (r.agree_state == state) or (state is None and pd.isna(r.agree_state)), (T, s, r.agree_state)
+                assert r.is_strategy == (state == "both_with")
+                if state == "both_with":
+                    assert r.first_today == float((T // 1440, d) not in seen)
+                    seen.add((T // 1440, d))
+                else:
+                    assert np.isnan(r.first_today)
+                assert np.isclose(r.min_since_prev_same_dir, np.nan if last is None else T - last, equal_nan=True)
+                a = i - 1
+                while a > pe.WARM - 1 and ((f.sma9[a - 1] < f.lo[a - 1]) if d > 0 else (f.sma9[a - 1] > f.up[a - 1])):
+                    a -= 1
+                assert r.ep_bars == i - a and r.ep_low == min(f.l[a:i]) and r.ep_high == max(f.h[a:i])
+                assert r.ep_overnight == (f.day[a] != f.day[i])
+                k = 0
+                while (f.c[i - k] >= f.lo[i - k]) if d > 0 else (f.c[i - k] <= f.up[i - k]):
+                    k += 1
+                    if np.isnan(f.up[i - k]):
+                        break
+                if not np.isnan(f.up[i - k]):
+                    assert r.px_reentry_lead_bars == max(k - 1, 0) and r.px_inside_at_trigger == (k > 0)
+                n += 1
+            assert exp == sorted(ev.index)
+    return f"{n} setups match"
+
+
+def naive_exit(f, i, e, x, d, stop, rule):
+    """Bar-by-bar walk of one exit rule in plain prices. Returns (price, reason, gap)."""
+    E, R = f.o[e], d * (f.o[e] - stop)
+    far = f.up if d > 0 else f.lo
+    near = f.lo if d > 0 else f.up
+    sl, moved, was_over = stop, False, d * (f.sma9[i] - f.mid[i]) > 0
+    pending = None
+    for k in range(e, x + 1):
+        if pending:
+            return f.o[k], pending, False
+        tgt = {"mid": f.mid[k - 1], "mid_epi": f.mid[k - 1], "band": far[k - 1], "trail": far[k - 1], "r2": E + d * 2 * R}.get(rule)
+        if k == e and tgt is not None and d * (E - tgt) >= 0:
+            return E, "no_room", False
+        worst, best = (f.l[k], f.h[k]) if d > 0 else (f.h[k], f.l[k])
+        if rule != "mid" and d * (worst - sl) <= 0:
+            why = "breakeven" if moved else "stop"
+            return (f.o[k], why, True) if d * (f.o[k] - sl) < 0 else (sl, why, False)
+        if tgt is not None and d * (best - tgt) >= 0:
+            return (f.o[k] if d * (f.o[k] - tgt) >= 0 else tgt), "target", False
+        if rule == "mid" and d * (f.c[k] - near[k]) < 0:
+            pending = "stop"
+        if rule == "trail" and not moved and d * (best - f.mid[k - 1]) >= 0:
+            sl, moved = E, True
+        if rule == "sma_mid_cross":
+            v = d * (f.sma9[k] - f.mid[k])
+            if was_over and v < 0:
+                pending = "sma_cross"
+            was_over = was_over or v > 0
+    return f.c[x], pending or "close", False
+
+
+def test_exit_rules(src="synthetic"):
+    """All six exit rules and the 1R/2R/3R flags for 200 events per symbol set, walked bar by bar; late entries too."""
+    _, syms, full, _ = world(src)
+    rng = np.random.default_rng(8)
+    n = 0
+    seen = {}
+    for sym in syms:
+        for tf in ("1m", "5m"):
+            f, ev = full[sym]["frames"][tf], full[sym]["setup"].query("tf == @tf")
+            for j in rng.choice(ev.index, min(60, len(ev)), replace=False):
+                r = ev.loc[j]
+                d, i = int(r.direction), int(np.searchsorted(f.end, r.event_t))
+                cap = f.day[i] * 1440 + f.close_mod[i] - 5
+                e = i + 1
+                ok = [k for k in range(e, min(e + 800, f.n)) if f.day[k] == f.day[i] and f.end[k] <= cap]
+                a14 = ref.atr(f.h[:i + 1], f.l[:i + 1], f.c[:i + 1], 14)[-1]
+                stop = r.ep_low - .1 * a14 if d > 0 else r.ep_high + .1 * a14
+                assert np.isclose(r.entry_stop_price, stop)
+                if not ok:
+                    assert np.isnan(r.ret_mid) and np.isnan(r.ret_trail)
+                    continue
+                E = f.o[e]
+                risk = d * (E - stop) / E * 1e4
+                assert np.isclose(r.entry_risk_bps, risk)
+                for rule in pe.EXIT_RULES:
+                    if (rule != "mid" and risk <= 0) or (rule == "r2" and risk < 2):
+                        assert np.isnan(r[f"ret_{rule}"])
+                        continue
+                    p, why, gap = naive_exit(f, i, e, ok[-1], d, stop, rule)
+                    assert np.isclose(r[f"ret_{rule}"], d * (p / E - 1) * 1e4), (sym, tf, rule, r.event_ts_utc, why, r[f"exit_reason_{rule}"])
+                    assert r[f"exit_reason_{rule}"] == why and r[f"gap_exit_{rule}"] == gap, (rule, why)
+                    assert 0 <= r[f"exit_minutes_{rule}"] <= cap - f.start[e]
+                    if risk >= 2:
+                        assert np.isclose(r[f"R_{rule}"], d * (p / E - 1) * 1e4 / risk)
+                    else:
+                        assert np.isnan(r[f"R_{rule}"])
+                    seen[rule, why] = seen.get((rule, why), 0) + 1
+                if risk >= 2:
+                    for m in (1, 2, 3):
+                        got = 0.0
+                        for k in ok:
+                            if d * ((f.l[k] if d > 0 else f.h[k]) - stop) <= 0:
+                                break
+                            if d * ((f.h[k] if d > 0 else f.l[k]) - (E + d * m * (d * (E - stop)))) >= 0:
+                                got = 1.0
+                                break
+                        assert r[f"r_reached_{m}"] == got
+                for late in (3, 6, 12):
+                    q = i + late
+                    w = [k for k in range(q, min(q + 40, f.n)) if f.day[k] == f.day[i] and f.end[k] <= min(f.start[q] + 30, cap)] if q < f.n and f.day[q] == f.day[i] else []
+                    v = d * (f.c[w[-1]] / f.o[q] - 1) * 1e4 if w else np.nan
+                    assert np.isclose(r[f"ret_late{late}_30m"], v, equal_nan=True)
+                n += 1
+    assert len(seen) >= 15, seen
+    return f"{n} events x 6 rules, {len(seen)} rule-reason combinations seen"
+
+
+def test_setup_strength_and_liquidity(src="synthetic"):
+    """is_weak and trend age against the live scan's behaviour(); liquidity and the agreement baseline rebuilt from raw bars."""
+    store, syms, full, _ = world(src)
+    rng = np.random.default_rng(6)
+    n = 0
+    if os.path.exists(SCAN):
+        m = scan_module()
+        for sym in syms[:2]:
+            for tf in ("1m", "5m"):
+                ev = full[sym]["setup"].query("tf == @tf")
+                for j in rng.choice(ev.index, min(25, len(ev)), replace=False):
+                    r = ev.loc[j]
+                    for q in "ab":
+                        g = full[sym]["frames"][r[f"{q}_tf"]]
+                        k = int(np.count_nonzero(g.end <= r.event_t))
+                        if np.isnan(r[f"{q}_age_bars"]) or k - r[f"{q}_age_bars"] < pe.WARM + 5:
+                            continue
+                        h, l, c = g.h[:k], g.l[:k], g.c[:k]
+                        up, mid, lo = pe.bands(h, l, c)[:3]
+                        zu, _, zl = pe.bands(h, l, c, sd=2)[:3]
+                        b = m.behaviour(h, l, c, up, mid, lo, ref.sma(c, 9), zu, zl)
+                        if abs(b["ma_zone_reach"] - .5) < .006:
+                            continue  # the scan rounds reach to 2 decimals
+                        assert r[f"{q}_weak"] == float(m.is_weak(b)) and r[f"{q}_age_bars"] == b["bars"] - 1, (sym, tf, q)
+                        assert r[f"{q}_price_agrees"] == float(r.direction * (c[-1] - mid[-1]) > 0)
+                        n += 1
+    sym = syms[0]
+    d = store[sym]["minute"]
+    t = pe.et_abs(d.ts_utc)
+    cl = np.array([ref.close_minute(pd.Timestamp.fromordinal(int(x)).date()) for x in t // 1440])
+    reg = (t % 1440 >= 570) & (t % 1440 < cl)
+    v = pd.Series((d.close * d.volume).to_numpy()[reg], index=t[reg])
+    e = full[sym]["setup"].query("tf == '1m'").drop_duplicates("date")
+    for _, r in e.iterrows():
+        D = r.event_t // 1440
+        days = sorted(set(x for x in v.index // 1440 if x < D))[-5:]
+        assert r.liq_sessions == len(days)
+        if days:
+            mins = [x * 1440 + k for x in days for k in range(570, ref.close_minute(pd.Timestamp.fromordinal(int(x)).date()))]
+            assert np.isclose(r.liq_dollar_vol_1m, v.reindex(mins).fillna(0).median())
+    # baseline: one symbol, 5m trigger, 30 minutes, plain loop over the last 1,500 bars' dates
+    fr, a = full[sym]["frames"], full[sym]["agree"].query("tf == '5m' and horizon == '30m'")
+    f, tot = fr["5m"], {}
+    d0 = f.day[-1500] + 1
+    for i in np.flatnonzero(f.day >= d0):
+        T, cap = f.end[i], f.day[i] * 1440 + f.close_mod[i] - 5
+        if T > cap or i + 1 >= f.n or f.day[i + 1] != f.day[i]:
+            continue
+        s = [np.sign(g.sma9[k] - g.mid[k]) for g in (fr["30m"], fr["240m"]) for k in [int(np.searchsorted(g.end, T, side="right")) - 1]]
+        w = [k for k in range(i + 1, min(i + 8, f.n)) if f.end[k] <= min(f.start[i + 1] + 30, cap)]
+        if s[0] == s[1] != 0 and w:
+            key = (pd.Timestamp.fromordinal(int(f.day[i])).strftime("%Y-%m-%d"), int(s[0]))
+            x = tot.setdefault(key, [0.0, 0])
+            x[0] += s[0] * (f.c[w[-1]] / f.o[i + 1] - 1) * 1e4
+            x[1] += 1
+    g = a[a.date >= pd.Timestamp.fromordinal(int(d0)).strftime("%Y-%m-%d")].groupby(["date", "agree_dir"])[["sum_bps", "n"]].sum()
+    assert set(g.index) == set(tot) and all(np.isclose(g.loc[k, "sum_bps"], x[0]) and g.loc[k, "n"] == x[1] for k, x in tot.items())
+    return f"{n} larger-timeframe legs match behaviour() / is_weak(); {len(e)} liquidity days; {len(tot)} baseline day-directions"
+
+
 def test_theory_uses_prior_days(src="synthetic"):
     """Theory score rebuilt by hand from closes dated strictly before the event date; market theory and tape too."""
     store, syms, full, _ = world(src)
@@ -508,7 +788,8 @@ def test_no_entry_bar(src="synthetic"):
 
 
 TESTS = [test_bands_equal_reference, test_resample_equals_tool, test_truncation, test_perturbation, test_tests_catch_lookahead,
-         test_features_against_reference, test_entries_and_outcomes, test_no_entry_bar, test_event_rules, test_outside_events, test_reentry_events, test_added_cross_features, test_theory_uses_prior_days]
+         test_features_against_reference, test_entries_and_outcomes, test_no_entry_bar, test_event_rules, test_outside_events, test_reentry_events, test_added_cross_features, test_setup_trigger_and_agreement,
+         test_trigger_matches_live_scan, test_exit_rules, test_setup_strength_and_liquidity, test_theory_uses_prior_days]
 REAL_SYMS = ["NVDA", "XOM"]
 
 if __name__ == "__main__":

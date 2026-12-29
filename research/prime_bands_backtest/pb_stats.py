@@ -8,6 +8,10 @@
     ps.contrast_table(d, {"aligned vs against": (d.align_closed == 2, d.align_closed == 0),
                           "SMA200 right vs wrong": (d.right_side_sma200 == 1, d.right_side_sma200 == 0)}, ["30m", "60m"])
     r = ps.load("reentry", "5m", target="sma9")         # outside / re-entry: always choose a target
+    s = ps.load("setup", "5m")                          # every SMA 9 re-entry; the strategy is s.is_strategy
+    ps.contrast_table(s, {"with vs against": (s.agree_state == "both_with", s.agree_state == "both_against")}, ["30m", "to1555"])
+    ps.cell_table(s[s.is_strategy], ["direction"], "30m", base="agree")   # vs entering at any bar while both agree
+    ps.cell_table(s[s.is_strategy], ["direction"], "mid_epi")             # an exit rule: raw return, no baseline
     ps.cell_table(r, by=["side"], outcome="60m")        # any numeric column works, e.g. outcome="reexit_within_60m"
 
 Method. Unit of resampling = the trading date (all symbols together), 2,000 draws, fixed seed. The bootstrap gives the
@@ -23,7 +27,8 @@ import pandas as pd
 from scipy import stats
 
 EVENTS = os.environ.get("PB_EVENTS", "/home/user/pb_data/events")
-FILES = {"cross": "events_cross", "cross_sma14": "events_cross_sma14", "outside": "events_outside", "reentry": "events_reentry"}
+FILES = {"cross": "events_cross", "cross_sma14": "events_cross_sma14", "outside": "events_outside", "reentry": "events_reentry",
+         "setup": "events_setup"}
 DRAWS, SEED, SHARE = 2000, 7, 0.6
 
 
@@ -64,16 +69,30 @@ def load(table, tf, target=None, clean_only=False, max_gap_bps=100, events_dir=N
     g = b.groupby(["symbol", "session", "split", "horizon"])[["sum_bps", "n"]].sum()
     g = (g.sum_bps / g.n).unstack("horizon").add_prefix("splitbase_")
     d = d.join(g, on=["symbol", "session", "split"])
+    if table == "setup":  # same symbol, session, split and direction: entering at any bar while both larger timeframes agree
+        b = pd.read_parquet(os.path.join(root, "baseline_agree_by_date.parquet"), filters=[("tf", "==", tf)])
+        b["split"] = np.where(b.date < first, "discovery", "holdout")
+        g = b.groupby(["symbol", "session", "split", "agree_dir", "horizon"])[["sum_bps", "n"]].sum()
+        g = (g.sum_bps / g.n).unstack("horizon").add_prefix("splitagree_").reset_index()
+        g["direction"] = g.pop("agree_dir").astype(float)
+        d = d.merge(g, on=["symbol", "session", "split", "direction"], how="left", validate="m:1")
     d.attrs["dropped"] = dropped
     return d
 
 
-def excess(df, h, units="bps"):
+def excess(df, h, units="bps", base="drift"):
     """Signed outcome minus direction x baseline of the same symbol, session and split. h = '30m', 'to1555', 'b4', ...
+    base="agree" (setup table) subtracts instead the mean signed return of entering at ANY bar while the two larger
+    timeframes agree with the trade. Late entries ('late3_30m') use the baseline of their horizon.
     Outcomes without a baseline (ride, MFE/MAE, *_within_* flags, any numeric column) come back unadjusted."""
     h = h[4:] if h.startswith("ret_") else h
-    if f"splitbase_{h}" in df and f"ret_{h}" in df:
-        x = df[f"ret_{h}"] - df.direction * df[f"splitbase_{h}"]
+    k = h.split("_")[1] if h.startswith("late") else h
+    if base not in ("drift", "agree"):
+        raise ValueError("base is 'drift' or 'agree'")
+    if base == "agree":
+        x = df[f"ret_{h}"] - df[f"splitagree_{k}"]  # KeyError if this outcome has no such baseline
+    elif f"splitbase_{k}" in df and f"ret_{h}" in df:
+        x = df[f"ret_{h}"] - df.direction * df[f"splitbase_{k}"]
     else:
         x = df[f"ret_{h}" if f"ret_{h}" in df else h].astype(float)
     return x / 100 / df.atr20_pct if units == "atr" else x
@@ -139,13 +158,13 @@ def _verdict(t):
     return t
 
 
-def cell_table(df, by, outcome, min_events=100, min_days=15, min_days_1m_holdout=8, draws=DRAWS, seed=SEED):
+def cell_table(df, by, outcome, min_events=100, min_days=15, min_days_1m_holdout=8, draws=DRAWS, seed=SEED, base="drift"):
     """One row per cell. Per split: n, days, excess (mean), median, excess_atr, lo/hi (95% CI of the mean), hit (share of
     raw outcomes > 0), net2 / net5 (mean RAW return minus 2 / 5 bps), p. Cells under the minimum keep n and days only.
     Rows with a missing `by` value are left out."""
     by = [by] if isinstance(by, str) else list(by)
     w = df[by + ["date", "split"]].copy()
-    w["_x"], w["_a"], w["_r"] = excess(df, outcome), excess(df, outcome, "atr"), raw(df, outcome)
+    w["_x"], w["_a"], w["_r"] = excess(df, outcome, base=base), excess(df, outcome, "atr", base), raw(df, outcome)
     w = w[w._x.notna()]
     is_ret = f"ret_{outcome.removeprefix('ret_')}" in df
     rows = []
@@ -165,12 +184,12 @@ def cell_table(df, by, outcome, min_events=100, min_days=15, min_days_1m_holdout
     return _verdict(pd.DataFrame(rows)) if rows else pd.DataFrame()
 
 
-def contrast_table(df, pairs, outcomes, min_events=100, min_days=15, min_days_1m_holdout=8, draws=DRAWS, seed=SEED):
+def contrast_table(df, pairs, outcomes, min_events=100, min_days=15, min_days_1m_holdout=8, draws=DRAWS, seed=SEED, base="drift"):
     """pairs = {label: (mask_a, mask_b)}. One row per label and outcome; excess = mean(a) - mean(b). Each group must meet
     the minimum counts. BH runs over the whole table, so put every contrast you test into one call."""
     rows = []
     for h in [outcomes] if isinstance(outcomes, str) else outcomes:
-        x = excess(df, h)
+        x = excess(df, h, base=base)
         for lab, (a, b) in pairs.items():
             a, b = (np.asarray(pd.Series(m).fillna(False), bool) for m in (a, b))
             if (a & b).any():

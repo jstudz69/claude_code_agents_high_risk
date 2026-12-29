@@ -11,7 +11,8 @@ import pandas as pd
 import pb_engine as pe
 
 NAMES = {"cross": "events_cross", "cross14": "events_cross_sma14", "outside": "events_outside", "reentry": "events_reentry",
-         "baseline": "baseline_by_date", "counts": "cross_counts_by_day"}
+         "baseline": "baseline_by_date", "counts": "cross_counts_by_day",
+         "setup": "events_setup", "agree": "baseline_agree_by_date"}
 _ctx = None
 
 
@@ -32,7 +33,8 @@ def _job(a):
                     "first_bar": str(pe.abs_to_utc(f.start[:1])[0]) if f.n else None,
                     "first_band": str(pe.abs_to_utc(f.end[pe.WARM - 1:pe.WARM])[0]) if f.n >= pe.WARM else None,
                     "last_bar_end": str(pe.abs_to_utc(f.end[-1:])[0]) if f.n else None,
-                    "cross_events": n("cross"), "cross_sma14_events": n("cross14"), "outside_events": n("outside"), "reentry_events": n("reentry")})
+                    "cross_events": n("cross"), "cross_sma14_events": n("cross14"), "outside_events": n("outside"), "reentry_events": n("reentry"),
+                    "setup_events": n("setup")})
     return sym, r, log
 
 

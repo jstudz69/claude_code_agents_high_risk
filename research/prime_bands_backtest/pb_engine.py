@@ -15,13 +15,16 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
-from prime_bands import close_minute  # noqa: E402  (13:00 ET early closes)
+from prime_bands import atr, close_minute  # noqa: E402  (atr: Wilder; close_minute: 13:00 ET early closes)
 
 TECH = "QQQ XLK SMH IGV NVDA AMD AVGO MU MSFT AAPL META GOOGL AMZN TSLA NET PLTR CRWD PANW".split()
 CONTROL = "SPY IWM XLF XLE XLV JPM XOM UNH WMT CAT".split()
 CONTEXT = ["QQQ", "XLK", "SMH", "SPY"]
 INTERVALS = ["minute", "5minute", "hour", "day"]
 TFS = {"1m": 1, "5m": 5, "60m": 60, "240m": 240}
+STATE_TFS = ["1m", "5m", "30m", "60m", "240m"]  # timeframes with state columns; 30m has no events and is not in align_*
+SETUP_TFS = {"1m": ("5m", "30m"), "5m": ("30m", "240m")}  # trigger timeframe: the two larger ones that must agree
+SETUP_H = [5, 15, 30, 60, 120]
 HIGHER = {"1m": ["5m", "60m", "240m"], "5m": ["60m", "240m"], "60m": ["240m"], "240m": []}
 DAY, OPEN_, SESS0, SESS1 = 1440, 570, 240, 1200
 LENGTH, SD, WARM = 50, 3, 265
@@ -202,7 +205,7 @@ def make_frame(a, tf):
 def build_frames(raw):
     a1, a5, ah = (intraday_arrays(raw[k], s) for k, s in (("minute", 1), ("5minute", 5), ("hour", 60)))
     h60 = build_60m(a5, ah)
-    return {"1m": make_frame(a1, "1m"), "5m": make_frame(a5, "5m"),
+    return {"1m": make_frame(a1, "1m"), "5m": make_frame(a5, "5m"), "30m": make_frame(resample(a5, 30), "30m"),
             "60m": make_frame(h60, "60m"), "240m": make_frame(resample(h60, 240), "240m")}
 
 
@@ -339,13 +342,14 @@ def common_features(symbol, tf, f, idx, direction, frames, ctx, daily, live):
     out["overnight_gap_cross"] = f.day[prev] != day
     out["prev_bar_gap_min"] = (f.start[idx] - f.end[prev]).astype(float)
     out["wick3_last64"] = f.wick64[idx]
-    use = {"1m": ["1m", "5m", "60m", "240m"], "5m": ["5m", "60m", "240m"],
+    use = {"1m": STATE_TFS, "5m": STATE_TFS[1:],
            "60m": ["5m", "60m", "240m"], "240m": ["5m", "240m"]}[tf]
     none = np.full(len(idx), -1)
-    for k in TFS:
+    larger = HIGHER[tf] + (["30m"] if tf in SETUP_TFS else [])
+    for k in STATE_TFS:
         g = frames[k]
         i = (idx if k == tf else asof(g, T)) if k in use else none
-        out.update(state_columns(f"tf{k}", g, i, px if live and k in HIGHER[tf] else
+        out.update(state_columns(f"tf{k}", g, i, px if live and k in larger else
                                  (np.full(len(idx), np.nan) if live and k != "1m" else None)))
     for v in ["closed"] + (["live"] if live else []):
         s = [out[f"tf{k}_side_{v}"] for k in HIGHER[tf]]
@@ -535,7 +539,8 @@ def excursions(f, fwd, idx, direction, atr, asof_end, minutes=60):
             continue
         up, dn = (f.h[e:x].max() / f.o[e] - 1) * 1e4, (f.l[e:x].min() / f.o[e] - 1) * 1e4
         mfe[j], mae[j] = (up, dn) if direction[j] > 0 else (-dn, -up)
-    return {"mfe_60m": mfe, "mae_60m": mae, "mfeatr_60m": mfe / 100 / atr, "maeatr_60m": mae / 100 / atr}
+    h = f"{minutes}m"
+    return {f"mfe_{h}": mfe, f"mae_{h}": mae, f"mfeatr_{h}": mfe / 100 / atr, f"maeatr_{h}": mae / 100 / atr}
 
 
 # ---------------------------------------------------------------- events
@@ -738,7 +743,253 @@ def reentry_events(symbol, tf, frames, ctx, daily, asof_end):
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-OUTCOME_PREFIXES = ("reached_", "reexit_", "desc_", "ret_", "retatr_", "baseline_", "elapsed_", "truncated_", "mfe", "mae", "ride_", "entry_",
+# ---------------------------------------------------------------- the re-entry strategy
+def leg_state(f):
+    """Per bar: bars since SMA 9 last changed side of the midline, and the live scan's is_weak() for that leg:
+    no close and no SMA 9 beyond the band, and SMA 9 never halfway from the 2 SD band to the 3 SD band."""
+    up2, _, lo2, _ = bands(f.h, f.l, f.c, sd=SD * 2 / 3)
+    sg = np.sign(f.sma9 - f.mid)
+    out = np.where(sg > 0, (f.c > f.up) | (f.sma9 > f.up), (f.c < f.lo) | (f.sma9 < f.lo)).tolist()
+    reach = np.where(sg > 0, (f.sma9 - up2) / np.abs(f.up - up2), (lo2 - f.sma9) / np.abs(lo2 - f.lo)).tolist()
+    age, weak = np.full(f.n, np.nan), np.full(f.n, np.nan)
+    prev, start, o, r = 0, 0, False, -np.inf
+    for i, x in enumerate(sg.tolist()):
+        if x != x or x == 0:
+            prev = 0
+            continue
+        if x != prev:
+            prev, start, o, r = x, i, False, -np.inf
+        o, r = o or out[i], max(r, reach[i])
+        age[i], weak[i] = i - start, float(not o and r < 0.5)
+    return age, weak
+
+
+def agree_label(sa, sb, direction):
+    s = np.where((sa == direction) & (sb == direction), "both_with",
+                 np.where((sa == -direction) & (sb == -direction), "both_against", "mixed")).astype(object)
+    s[np.isnan(sa) | np.isnan(sb)] = None
+    return s
+
+
+EXIT_RULES = ["mid", "mid_epi", "band", "r2", "sma_mid_cross", "trail"]
+
+
+def simulate_exits(f, i, e, x, d, stop):
+    """All exit rules for one trade: signal bar i, entry at the open of bar e, last usable bar x (ends by 15:55).
+    Shorts are mirrored by negating prices, so everything reads as a long. {rule: (price, time, reason, gap)}.
+    Targets and band levels use the previous bar's value; if stop and target are touched in one bar the stop counts."""
+    b, pb = slice(e, x + 1), slice(e - 1, x)
+    if d > 0:
+        O, H, L, C, near, far, mid, ma, S = f.o[b], f.h[b], f.l[b], f.c[b], f.lo, f.up, f.mid, f.sma9, stop
+    else:
+        O, H, L, C, near, far, mid, ma, S = -f.o[b], -f.l[b], -f.h[b], -f.c[b], -f.up, -f.lo, -f.mid, -f.sma9, -stop
+    n, t0, t1, E = len(O), f.start[b], f.end[b], O[0]
+    first = lambda m: int(m.argmax()) if m.any() else n
+    close = (C[-1], t1[-1], "close", False)
+    at_open = lambda k, why: (O[k], t0[k], why, False) if k < n else (C[-1], t1[-1], why, False)
+
+    def stopped(k, level, why="stop"):
+        return (O[k], t0[k], why, True) if O[k] < level else (level, t1[k], why, False)
+
+    def hit(k, tgt):  # limit order: a gap beyond the target fills at the open
+        return (O[k], t0[k], "target", False) if O[k] >= tgt[k] else (tgt[k], t1[k], "target", False)
+    out = {}
+    midp, farp = mid[pb], far[pb]
+    # a. target midline; stop = a CLOSE back outside the band, out at the next open. The close comes after the bar's high,
+    #    so a target touched in that same bar was filled first.
+    kt, kc = first(H >= midp), first(C < near[b])
+    if E >= midp[0]:
+        out["mid"] = (E, t0[0], "no_room", False)
+    else:
+        out["mid"] = hit(kt, midp) if kt < n and kt <= kc else at_open(kc + 1, "stop") if kc < n else close
+    if not S < E:  # the stop is on the wrong side of the entry: rules b-f cannot be traded
+        return out, None
+    ks, R = first(L <= S), E - S
+
+    def bracket(tgt):
+        if E >= tgt[0]:
+            return (E, t0[0], "no_room", False)
+        k = first(H >= tgt)
+        return stopped(ks, S) if ks < n and ks <= k else hit(k, tgt) if k < n else close
+    out["mid_epi"], out["band"], out["r2"] = bracket(midp), bracket(farp), bracket(np.full(n, E + 2 * R))
+    reached = []
+    for m in (1, 2, 3):
+        k = first(H >= E + m * R)
+        reached.append(float(k < n and not ks <= k))
+    # e. SMA 9 back below the midline after having been above it since the signal bar
+    ab, be = ma[e - 1:x + 1] > mid[e - 1:x + 1], ma[e - 1:x + 1] < mid[e - 1:x + 1]
+    a = first(ab)
+    seg = be[a:] if a < n else be[:0]
+    kb = a + int(seg.argmax()) - 1 if seg.any() else n
+    out["sma_mid_cross"] = stopped(ks, S) if ks < n and ks <= kb else at_open(kb + 1, "sma_cross") if kb < n else close
+    # f. stop to entry from the bar AFTER the midline is touched; target the opposite band
+    if E >= farp[0]:
+        out["trail"] = (E, t0[0], "no_room", False)
+    else:
+        km, k = first(H >= midp), first(H >= farp)
+        if ks <= km:
+            kz, lev, why = ks, S, "stop"
+        else:
+            kz, lev, why = km + 1 + first(L[km + 1:] <= E) if (L[km + 1:] <= E).any() else n, E, "breakeven"
+        out["trail"] = stopped(kz, lev, why) if kz < n and kz <= k else hit(k, farp) if k < n else close
+    return out, reached
+
+
+def liquidity(f):
+    """{day: (median dollar volume per regular-hours minute over the prior 5 sessions, sessions used)}; no-trade minutes = 0."""
+    reg = (f.start % DAY >= OPEN_) & (f.end <= f.day * DAY + f.close_mod)
+    dv = (f.c * f.v)[reg]
+    days, code = np.unique(f.day[reg], return_inverse=True)
+    grid = [np.concatenate([dv[code == k], np.zeros(max(int(close_mod([q])[0]) - OPEN_ - (code == k).sum(), 0))]) for k, q in enumerate(days)]
+    out = {}
+    for q in np.unique(f.day):
+        k = np.searchsorted(days, q)
+        use = grid[max(k - 5, 0):k]
+        out[q] = (float(np.median(np.concatenate(use))) if use else np.nan, len(use))
+    return out
+
+
+def setup_events(symbol, tf, frames, ctx, daily, asof_end):
+    """Every SMA 9 re-entry on the trigger timeframe with agreement state, context, fixed-horizon and exit-rule outcomes."""
+    f, (ka, kb) = frames[tf], SETUP_TFS[tf]
+    fwd = forward_intraday(f, SETUP_H, asof_end)
+    del fwd["ret_to0930"], fwd["elapsed_to0930"]
+    elig = eligible(f, asof_end)
+    means, _ = baselines(symbol, f, fwd, elig)
+    x = f.sma9
+    st = np.where(np.isnan(x) | np.isnan(f.up), np.nan, np.where(x > f.up, 1, np.where(x < f.lo, -1, 0)))
+    ps = np.r_[np.nan, st[:-1]]
+    allx = np.flatnonzero((np.abs(ps) == 1) & ~np.isnan(st) & (st != ps))
+    idx = allx[elig[allx]]
+    if not len(idx):
+        return pd.DataFrame()
+    direction = -ps[idx].astype(int)
+    begin = np.maximum.accumulate(np.where((np.abs(st) == 1) & (st != ps), np.arange(f.n), 0))[idx - 1]
+    out = common_features(symbol, tf, f, idx, direction, frames, ctx, daily, live=True)
+    out["trigger"] = out["tf"]
+    out["side"] = np.where(direction < 0, "upper", "lower").astype(object)
+    for v in ("closed", "live"):
+        sa, sb = out[f"tf{ka}_side_{v}"], out[f"tf{kb}_side_{v}"]
+        out["agree_state" + ("_live" if v == "live" else "")] = agree_label(sa, sb, direction)
+    out["is_strategy"] = out["agree_state"] == "both_with"
+    # the episode, all known at T
+    out["ep_bars"] = (idx - begin).astype(float)
+    out["ep_minutes"] = (f.end[idx] - f.end[begin]).astype(float)
+    out["ep_overnight"] = f.day[begin] != f.day[idx]
+    out["ep_left_censored"] = np.isnan(ps[begin])
+    exc = np.where(st > 0, x - f.up, f.lo - x) / (f.up - f.mid)
+    seg = [slice(a, b) for a, b in zip(begin, idx)]
+    out["ep_max_depth_hb"] = np.array([exc[k].max() for k in seg])
+    out["ep_low"], out["ep_high"] = np.array([f.l[k].min() for k in seg]), np.array([f.h[k].max() for k in seg])
+    # closes in a row inside the band on the episode side, up to and including the trigger bar
+    run = {}
+    for sd, ins in ((1, f.c <= f.up), (-1, f.c >= f.lo)):
+        run[sd] = np.arange(f.n) - np.maximum.accumulate(np.where(ins, -1, np.arange(f.n)))
+    r = np.where(direction < 0, run[1][idx], run[-1][idx])
+    out["px_inside_at_trigger"] = r > 0
+    out["px_reentered_first"] = r > 1
+    out["px_reentry_lead_bars"] = np.maximum(r - 1, 0).astype(float)
+    out["room_bps"] = direction * (f.mid[idx] / f.c[idx] - 1) * 1e4
+    out["room_atr"] = out["room_bps"] / 100 / out["atr20_pct"]
+    atr14 = atr(f.h, f.l, f.c, 14)
+    out["atr14_bps"] = atr14[idx] / f.c[idx] * 1e4
+    # the two larger timeframes: a = smaller, b = bigger; "agrees" and signs are relative to the trade direction
+    for q, k in (("a", ka), ("b", kb)):
+        g = frames[k]
+        j = asof(g, f.end[idx])
+        age, weak = leg_state(g)
+        out[f"{q}_tf"] = np.full(len(idx), k, dtype=object)
+        out[f"{q}_sma9_dist"] = out[f"tf{k}_sma9_dist_closed"] * direction
+        pdist = out[f"tf{k}_px_dist_closed"]
+        out[f"{q}_price_agrees"] = np.where(np.isnan(pdist), np.nan, pdist * direction > 0)
+        out[f"{q}_zone_px"], col = out[f"tf{k}_zone_px_closed"], out[f"tf{k}_colour"]
+        out[f"{q}_colour"] = col
+        out[f"{q}_colour_agrees"] = np.where(pd.isna(col), np.nan, (col == "green") == (direction > 0))
+        out[f"{q}_weak"], out[f"{q}_age_bars"] = take(weak, j), take(age, j)
+    liq = liquidity(frames["1m"]) if tf == "1m" else {}
+    lq = np.array([liq.get(q, (np.nan, 0)) for q in f.day[idx]], float)
+    out["liq_dollar_vol_1m"], out["liq_sessions"] = lq[:, 0], lq[:, 1]
+    # order of signals
+    strat, first_today, seen = out["is_strategy"], np.full(len(idx), np.nan), set()
+    for j in np.flatnonzero(strat):
+        key = (f.day[idx[j]], direction[j])
+        first_today[j] = float(key not in seen)
+        seen.add(key)
+    out["first_today"] = first_today
+    since = np.full(len(idx), np.nan)
+    for sd in (1, -1):
+        same = allx[ps[allx] == -sd]
+        m = direction == sd
+        k = np.searchsorted(same, idx[m]) - 1
+        since[m] = np.where(k >= 0, f.end[idx[m]] - f.end[same[np.maximum(k, 0)]], np.nan)
+    out["min_since_prev_same_dir"] = since
+    # fixed horizons, excursions, late entries
+    at = out["atr20_pct"]
+    attach_outcomes(out, f, fwd, means, idx, direction, at)
+    for m in (30, 60):
+        out.update(excursions(f, fwd, idx, direction, at, asof_end, minutes=m))
+    out["entry_room_bps"] = direction * (f.mid[idx] / out["entry_price"] - 1) * 1e4
+    out["entry_room_atr"] = out["entry_room_bps"] / 100 / at
+    for late in (3, 6, 12):  # entry at the open of bar i + late = the normal entry of a signal on bar i + late - 1
+        q = np.minimum(idx + late - 1, f.n - 1)
+        ok = (idx + late < f.n) & (f.day[q] == f.day[idx])
+        for h in (30, 60):
+            out[f"ret_late{late}_{h}m"] = np.where(ok, fwd[f"ret_{h}m"][q], np.nan) * direction
+    # exit rules
+    n = len(idx)
+    stop = np.where(direction > 0, out["ep_low"] - 0.1 * atr14[idx], out["ep_high"] + 0.1 * atr14[idx])
+    eo = out["entry_price"]
+    risk = direction * (eo - stop) / eo * 1e4
+    out["entry_stop_price"], out["entry_risk_bps"], out["entry_risk_atr"] = stop, risk, risk / 100 / at
+    out["entry_stop_invalid"], out["entry_r_too_small"] = risk <= 0, risk < 2
+    res = {r_: (np.full(n, np.nan), np.full(n, np.nan), np.full(n, None, dtype=object), np.zeros(n, bool)) for r_ in EXIT_RULES}
+    reach = np.full((n, 3), np.nan)
+    for j, i in enumerate(idx):
+        e, cap = fwd["entry_idx"][i], f.day[i] * DAY + f.close_mod[i] - 5
+        if e < 0 or f.start[e] >= cap or cap > asof_end:
+            continue
+        last = np.searchsorted(f.end, cap, side="right") - 1
+        if last < e:
+            continue
+        o, rr = simulate_exits(f, i, e, last, direction[j], stop[j])
+        for name, (p, t, why, gap) in o.items():
+            a = res[name]
+            a[0][j], a[1][j], a[2][j], a[3][j] = (abs(p) / f.o[e] - 1) * 1e4 * direction[j], t, why, gap
+        if rr is not None and risk[j] >= 2:
+            reach[j] = rr
+    small = ~(risk >= 2)
+    for name, (ret, t, why, gap) in res.items():
+        if name == "r2":  # defined in R, so void when R is tiny
+            ret, t, why, gap = np.where(small, np.nan, ret), np.where(small, np.nan, t), np.where(small, None, why), gap & ~small
+        out[f"ret_{name}"], out[f"retatr_{name}"] = ret, ret / 100 / at
+        out[f"R_{name}"] = np.where(small, np.nan, ret / np.where(small, 1, risk))
+        out[f"exit_reason_{name}"], out[f"exit_ts_utc_{name}"] = why, abs_to_utc(t)
+        out[f"exit_minutes_{name}"] = t - fwd["entry_t"][idx]
+        out[f"gap_exit_{name}"] = gap
+    for m in (1, 2, 3):
+        out[f"r_reached_{m}"] = reach[:, m - 1]
+    return pd.DataFrame(out)
+
+
+def agree_baseline(symbol, tf, frames, asof_end):
+    """Forward returns, signed by the agreed direction, over ALL eligible bars where both larger timeframes agree (closed)."""
+    f = frames[tf]
+    fwd = forward_intraday(f, SETUP_H, asof_end)
+    sa, sb = (side(take(g.sma9, j), take(g.mid, j)) for g, j in ((frames[k], asof(frames[k], f.end)) for k in SETUP_TFS[tf]))
+    keep = eligible(f, asof_end) & (sa == sb) & (np.abs(sa) == 1)
+    names = [f"{h}m" for h in SETUP_H] + ["to1555"]
+    d = pd.DataFrame({h: fwd["ret_" + h][keep] * sa[keep] for h in names})
+    d["session"] = bucket(f.end[keep], (f.day * DAY + f.close_mod - 5)[keep])
+    d["date"], d["agree_dir"] = f.day[keep], sa[keep].astype(int)
+    g = d.melt(["session", "date", "agree_dir"], names, "horizon", "r").dropna(subset="r")
+    g = g.groupby(["session", "date", "agree_dir", "horizon"])["r"].agg(sum_bps="sum", n="count").reset_index()
+    g["date"] = [date.fromordinal(int(q)).isoformat() for q in g["date"]]
+    g.insert(0, "tf", tf)
+    g.insert(0, "symbol", symbol)
+    return g
+
+
+OUTCOME_PREFIXES = ("exit_", "gap_exit_", "R_", "r_reached_", "reached_", "reexit_", "desc_", "ret_", "retatr_", "baseline_", "elapsed_", "truncated_", "mfe", "mae", "ride_", "entry_",
                     "episode_", "bars_to_", "minutes_to_")
 
 
@@ -752,7 +1003,7 @@ def run_symbol(symbol, raw, ctx, asof_end=None):
     cut = {"1m": cut["1m"], "5m": cut["5m"], "60m": cut["5m"], "240m": cut["5m"]}
     frames = build_frames(raw)
     daily = daily_frame(raw["day"])
-    res = {"cross": [], "cross14": [], "outside": [], "reentry": [], "baseline": [], "counts": []}
+    res = {"cross": [], "cross14": [], "outside": [], "reentry": [], "baseline": [], "counts": [], "setup": [], "agree": []}
     for tf in TFS:
         if not frames[tf].n:
             continue
@@ -761,6 +1012,8 @@ def run_symbol(symbol, raw, ctx, asof_end=None):
             res["cross"].append(e)
             res["baseline"].append(long)
             res["counts"].append(cross_counts(symbol, frames[tf], cut[tf]))
+            res["setup"].append(setup_events(symbol, tf, frames, ctx, daily, cut[tf]))
+            res["agree"].append(agree_baseline(symbol, tf, frames, cut[tf]))
             res["cross14"].append(cross_events(symbol, tf, frames, ctx, daily, cut[tf], ma="sma14")[0])
         e, long = outside_events(symbol, tf, frames, ctx, daily, cut[tf])
         res["outside"].append(e)

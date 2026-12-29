@@ -15,12 +15,14 @@ Outputs: `events_cross.parquet` (SMA 9 midline crosses), `events_outside.parquet
 `events_cross_sma14.parquet` (same layout, SMA 14 crosses: robustness only, never pool with SMA 9),
 `events_reentry.parquet` (back inside the band after an outside episode), `cross_counts_by_day.parquet`
 (symbol, tf, date, bars, n_pre, n_regular, n_all_0400_2000: includes days with ZERO crosses, so use it for "how many crosses"),
+`events_setup.parquet` (every 9 SMA re-entry on 1m and 5m, for the re-entry strategy), `baseline_agree_by_date.parquet` (symbol, tf, session,
+date, agree_dir, horizon, sum_bps, n: returns signed by agree_dir over ALL bars where the two larger timeframes agree),
 `baseline_by_date.parquet` (symbol, tf, session, date, horizon, sum_bps, n: unsigned drift, to rebuild baselines inside a
 discovery or holdout split), `run_log.json`.
 
 ## Conventions
 - T = end of the signal bar, ET. Every feature uses only bars ended at or before T, and daily bars dated before T's date.
-- Columns that look forward start with: `ret_ retatr_ baseline_ elapsed_ truncated_ mfe mae ride_ entry_ episode_ bars_to_ minutes_to_ reached_ reexit_ desc_`
+- Columns that look forward start with: `ret_ retatr_ baseline_ elapsed_ truncated_ mfe mae ride_ entry_ episode_ bars_to_ minutes_to_ reached_ reexit_ desc_ exit_ gap_exit_ R_ r_reached_`
   (`pb_engine.is_outcome`). Everything else is known at T. The `baseline_` values are full-sample means.
 - Returns are signed: positive = the event direction was right (E2: positive = continuation, negative = reversion).
   `ret_*` in bps, gross of costs. `retatr_*` = the same return divided by `atr20_pct` (1.0 = one daily ATR).
@@ -40,6 +42,7 @@ discovery or holdout split), `run_log.json`.
 | prev_bar_gap_min | minutes between the previous bar's end and this bar's start |
 | wick3_last64 | bars among the last 64 of the event timeframe with a wick of 3% or more (likely bad prints distorting the band) |
 | tf{1m,5m,60m,240m}_* | state per timeframe, see below. Filled: the event timeframe, those above it, and 5m for 60m/240m events |
+| tf30m_* | 30m state (from 5m bars only, so NaN until 265 30m bars after 2026-02-23). On 1m and 5m events only; NOT counted in align_*, any_htf_outside or htf_outside_dir |
 | align_closed, align_live | number of higher timeframes whose SMA 9 is on the event's side; NaN if any is in warm-up (E2: closed only) |
 | align_max | number of higher timeframes: 3 (1m), 2 (5m), 1 (60m), 0 (240m) |
 | px | close of the event bar |
@@ -132,3 +135,42 @@ midline** (-1 after an upper episode, +1 after a lower one), so positive returns
 | reached_mid_within_X, reached_mid_sma9_within_X | 1 / 0: price range touched the midline / SMA 9 reached it between entry and the exit of horizon X (up to 15:55 when truncated) |
 | reexit_within_X, bars_to_reexit | outside the same band again (same target) in that window; bars until it happens |
 | bars_to_mid_price, bars_to_mid_sma9 | as in events_outside |
+
+## events_setup only
+One row per 9 SMA re-entry (first bar with sma9 >= lower after sma9 < lower = long, mirrored short), whether or not the larger
+timeframes agree. **The strategy = `is_strategy`.** `tf` = `trigger`. direction = trade direction (+1 long, -1 short).
+Causal unless the prefix says otherwise; `entry_*` also needs the entry price (next open).
+
+| Column | Meaning |
+|---|---|
+| agree_state | both_with (both larger timeframes' SMA 9 on the trade's side), both_against, mixed; None in warm-up. 5m + 30m for the 1m trigger, 30m + 240m for 5m. Last CLOSED larger bars |
+| agree_state_live | same with the live SMA 9 (closest to what the live scan shows) |
+| is_strategy | agree_state == both_with |
+| ep_bars, ep_minutes, ep_overnight, ep_left_censored | outside run before the trigger bar; whether it started on an earlier date; already outside at warm-up |
+| ep_max_depth_hb | furthest SMA 9 beyond the band, half-bands |
+| ep_low, ep_high | lowest low / highest high of the outside bars (trigger bar not included) |
+| px_inside_at_trigger, px_reentered_first, px_reentry_lead_bars | trigger bar's close is inside the band; the close got back inside before the SMA; how many bars before |
+| room_bps, room_atr | trigger close to midline, positive = room to run; `entry_room_*` = from the entry price |
+| atr14_bps | Wilder ATR(14) on the trigger timeframe |
+| a_* / b_* | the smaller / bigger of the two larger timeframes, closed: `tf`; `sma9_dist` (half-bands, positive = trade's side); `price_agrees` (close on the trade's side of its midline); `zone_px`; `colour`, `colour_agrees` (green for a long); `weak` (the live scan's is_weak(): no close or SMA 9 beyond the band in the current leg and SMA 9 never halfway from the 2 SD to the 3 SD band); `age_bars` (bars since its SMA 9 last changed side, 0 = on that bar) |
+| liq_dollar_vol_1m, liq_sessions | 1m trigger only: median dollar volume per regular-hours minute over the prior 5 sessions, minutes without a trade = 0; sessions available |
+| first_today | strategy rows only: 1 = first for this symbol, trigger and direction that day |
+| min_since_prev_same_dir | minutes since the previous re-entry in the same direction (any agreement, any session) |
+| ret_*m, ret_to1555, mfe/mae 30m and 60m, baseline_* | as in events_cross |
+| ret_late{3,6,12}_{30,60}m | entry at the open of the bar 3 / 6 / 12 bars after the trigger bar (the normal entry is 1 bar after) |
+| entry_stop_price, entry_risk_bps, entry_risk_atr | stop (b): episode extreme -/+ 0.1 x ATR(14); R = entry to stop |
+| entry_stop_invalid, entry_r_too_small | entry already beyond the stop (rules b-f are NaN); R under 2 bps (R_*, r2 and r_reached_* are NaN) |
+
+Exit rules, for X in: `mid` (midline; stop = close back outside the band, out at the next open), `mid_epi` (midline; stop b),
+`band` (opposite band; stop b), `r2` (+2R; stop b), `sma_mid_cross` (SMA 9 back through the midline after having crossed it, out at
+the next open; stop b), `trail` (stop b, moved to entry from the bar after the midline is touched; opposite band):
+
+| Column | Meaning |
+|---|---|
+| ret_X, retatr_X, R_X | signed return in bps, daily ATRs, multiples of R |
+| exit_reason_X | target, stop, breakeven, sma_cross, close (15:55 or 12:55), no_room (entry already at or past the target: return 0) |
+| exit_ts_utc_X, exit_minutes_X | exit time and holding time (end of the bar for intrabar fills) |
+| gap_exit_X | opened beyond the stop, filled at that open |
+| r_reached_1/2/3 | +1R / +2R / +3R touched before the stop and 15:55 |
+
+Midline and band targets use the previous bar's value. Stop and target in the same bar = stop. A target gapped through fills at the open.

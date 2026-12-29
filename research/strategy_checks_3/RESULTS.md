@@ -30,3 +30,18 @@ does no better than any other four days, and because it is one of five ETFs trie
 2. Opening range breakout on 1-minute bars: save them weekly, rerun at 100 days.
 3. Short gap-downs of 4%+: positive in 2023-26 (+22 net, t 2.2) but not before; rerun quarterly.
 4. Lottery and 52-week: only with a list that includes delisted stocks.
+
+## Second batch: AS-3, a recent big jump as a do-not-buy filter
+**Fails as a filter on this list.** Flag: largest daily gain of the past 21 sessions is in the top tenth and happened in the last 5 sessions
+(22,574 stock-days, 2009-2026). Return minus the same list, bought at the next open:
+
+| Days after | All | Before 2019 | 2019 on | All, beta-adjusted |
+|---|---|---|---|---|
+| 1-5 | +15 bps (t 1.1) | -5 (t -0.5) | +39 (t 1.4) | +8 (t 0.6) |
+| 6-10 | +39 (t 2.7) | +13 (t 1.0) | +71 (t 2.6) | +24 (t 1.8) |
+| 11-20 | +92 (t 2.3) | +71 (t 3.2) | +120 (t 1.4) | +55 (t 1.4) |
+
+The first-week drop the paper reports did not appear. Taking out recent listings and known big movers (chosen by hand, afterwards) turns days 1-5 to
+-8 bps (t -0.7), which is noise, and shows how much the gains lean on a few winners. Survivors only, so this is not a reason to buy jumps.
+Published effect sits in small, illiquid stocks, which are not in this list. Any jump of 10%+ in the last 5 sessions: +51 bps (t 2.1), +36 beta-adjusted (t 1.5).
+One flag day was checked by hand and matched. Recheck: yearly, or once a list with delisted stocks exists.

@@ -36,3 +36,9 @@ equal-weighted; the lottery and 52-week tests are the most exposed because faile
   relative volume >= 1 and top 10 of the day; relative volume >= 2 is shown as a stricter subset.
 - Dividends: the broker's "all" series only carries dividends from mid-2014, so total returns before then are price only.
 - A3/A4/A6 were run on 237 stocks, all chosen from names known today.
+
+## C1 (AS-3, second batch), written before results
+MAX = largest close-to-close return of the past 21 sessions. Flag at the close when MAX is in that day's top tenth of eligible stocks AND the
+jump was within the last 5 sessions. Buy next open. Windows: days 1-5 (next open to 5th close), 6-10, 11-20 (close to close). Score = flagged mean minus
+universe mean per signal day, Newey-West t (lag 20). Beta version subtracts trailing 252-day beta to the universe times the universe return.
+Holds as a filter if days 1-5 lag in both periods with |t| >= 2. Same liquidity rule and 237 survivor-only stocks as A4. Second cut: any one-day jump >= 10% in the last 5 sessions.

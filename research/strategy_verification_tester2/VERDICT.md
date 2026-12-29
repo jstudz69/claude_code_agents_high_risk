@@ -43,7 +43,7 @@ Net bps per trade (10 bps costs), 20 trading days maximum:
 - No earnings dates, so the "never hold through earnings" rule is not modelled. Not run on the trade journal: that was the research thread's version.
 - Robinhood misses some splits (HTHT 2018, TNK 2019, ACLS 2016 ...). Months or trades touching a jump that looks like one are dropped, which also drops a few
   real extreme moves (GME Jan 2021, APA Mar 2020). Without the filter the momentum result is the same: +0.66, t 1.37.
-- Checks: 4 random months of the momentum result rebuilt from raw bars with separate code match to 5 decimals; 6 hand-worked exit cases match.
+- Checks: 4 months I picked of the momentum result rebuilt from raw bars with separate code match to 5 decimals; 6 hand-worked exit cases match.
 
 ## Recheck on fresh data (rules frozen)
 1. Monthly, after the first trading day: momentum primary, winners minus losers, and the 500-largest version. About 95 months gave t 1.5, so a few months will not settle it.

@@ -70,8 +70,9 @@ cannot silently downgrade a judgment step.
 
 | Work | Model | Agents |
 |---|---|---|
-| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader, report-writer |
+| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader |
 | Fetching bars and quotes, plain indicators, correlations, table formatting, no verdicts | **haiku** | data-puller |
+| Filling the standard reports from live data and the team's latest rulings | **opus** | report-writer |
 
 Rules:
 1. Never run a judgment agent on Haiku or Sonnet, even to save tokens. Past misses

@@ -70,7 +70,7 @@ cannot silently downgrade a judgment step.
 
 | Work | Model | Agents |
 |---|---|---|
-| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader |
+| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader, report-writer |
 | Fetching bars and quotes, plain indicators, correlations, table formatting, no verdicts | **haiku** | data-puller |
 
 Rules:
@@ -169,6 +169,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
 | `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, flat by 15:55 ET | No |
+| `report-writer` | Fast standard reports (Book, Ticker, Sectors) without waking the whole team; fills fixed layouts, proposes no trades | No |
 | `datakeeper` | Trade journal: detects new fills, records the logic and every agent's opinion at entry, follows up with the human, scores strategies/rules/agents - **scheduled + on request**; journal lives in the private `Trading-Model` repo, never here | No |
 
 ## Pipeline
@@ -280,6 +281,17 @@ so the team can tell skill from luck.
 - Keep account details (balance, positions, account number) out of files
   saved to this repo; it is **public**. In saved reports, express exposure as a
   percentage of the account, not dollar amounts.
+
+## Standard reports (what the human sees) - human request 2026-12-29
+
+Everything shown to the human uses one of the five fixed layouts in
+`policy/report-templates.md`: **Book, Ticker, Ideas, Sectors, Day**. Whoever
+talks to the human reads that file first. Where an older rule says to paste the
+BOSS SUMMARY, the per-agent sign-off table or the Quality gate table into the
+answer, the work is still done in full and saved to the private journal, and the
+chat shows the standard report. Those tables appear in chat when the human adds
+`full`, and a failed check or breached limit is always stated.
+The discipline alarm is unchanged and still comes first.
 
 ## Report format (every specialist returns this)
 

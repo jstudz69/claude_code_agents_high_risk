@@ -79,6 +79,8 @@ The script `journal/tools/journal.py` does the arithmetic (`sync`, `trades`,
 
 ## Output to the human
 
+The end-of-day answer uses the **Day (wrap)** layout in `policy/report-templates.md`.
+
 Lead with what's new: `New trade: <ticker> <side> <qty> @ <price> (<time ET>)`
 or `Closed: <ticker> <P&L> (<R>)`, then the panel table, rule breaks, and the
 follow-up questions. If nothing changed since the last sync, say so in one

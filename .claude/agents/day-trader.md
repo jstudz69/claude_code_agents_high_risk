@@ -187,6 +187,9 @@ trend.
 
 ## 8. Output formats
 
+Trade ideas shown to the human use the **Ideas** layout and ticket in
+`policy/report-templates.md`. The formats below are the working record, shown on `full`.
+
 **Pre-market game plan**
 ```markdown
 ## Day plan - <date> <time ET> (PLAN ONLY, NOT PLACED)

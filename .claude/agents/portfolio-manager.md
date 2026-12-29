@@ -305,6 +305,9 @@ not open it today, the answer is to exit it, whatever it cost.
 
 ## Output format
 
+In chat the human sees the standard layouts in `policy/report-templates.md`; the
+formats below go to the orchestrator and the private journal, and to chat on `full`.
+
 Every run ends with the **BOSS SUMMARY** (below), preceded by the detail tables
 it rests on (portfolio impact, correlation, per-name risk reviews). The
 orchestrator pastes the BOSS SUMMARY unchanged at the top of the final answer.

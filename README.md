@@ -32,6 +32,7 @@ aggressive, asymmetric setups.
 | Sector analyst | `.claude/agents/sector-analyst.md` | Sector rotation and candidates |
 | Fundamentals analyst | `.claude/agents/fundamentals-analyst.md` | Single-stock business and valuation |
 | Sentiment analyst | `.claude/agents/sentiment-analyst.md` | What social media is saying: crowd stage, early or late, pump flags |
+| Band forecaster | `.claude/agents/band-forecaster.md` | On request: what a Prime Bands label (weak, choppy, easing...) usually does next, with measured odds. Label odds only, no price call |
 | Technical analyst | `.claude/agents/technical-analyst.md` | Trend, levels, momentum, ATR |
 | Entry manager | `.claude/agents/entry-manager.md` | Order previews (never places orders) |
 | Portfolio manager (**boss**) | `.claude/agents/portfolio-manager.md` | Exposure, sizing; **binding approve / resize / veto**; exit orders; writes the **BOSS SUMMARY** shown first on every answer |

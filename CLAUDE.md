@@ -70,7 +70,7 @@ cannot silently downgrade a judgment step.
 
 | Work | Model | Agents |
 |---|---|---|
-| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, sentiment-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader |
+| Sign-off verdicts, warning resolution, closing-reaction tests (rule 6), news verdicts, scores, entry levels, sizing, final recommendations | **opus** | trading-orchestrator, macro-analyst, sector-analyst, sentiment-analyst, fundamentals-analyst, technical-analyst, entry-manager, portfolio-manager, day-trader, band-forecaster |
 | Fetching bars and quotes, plain indicators, correlations, table formatting, no verdicts | **haiku** | data-puller |
 
 Rules:
@@ -171,6 +171,7 @@ higher-volatility setups and accepts bigger swings and drawdowns in exchange.
 | `entry-manager` | Turns the plan into order *previews* (stock and option) | Previews only |
 | `portfolio-manager` | **The boss.** Owns exposure, sizing and loss limits; **approves, resizes or vetoes every trade (binding on the team)**; writes the final BOSS SUMMARY - **runs automatically** | No (the human places every order) |
 | `day-trader` | Day trading: pre-market in-play scan, level maps, pullback/VWAP/retest plays on 1-30 min bars, live check-ins, end-of-day review - **only when the human asks**; standalone, flat by 15:55 ET | No |
+| `band-forecaster` | Prime Bands label forecast: labels every closed bar on 1m/5m/30m/4h with the exact rule and gives the measured odds of the next label (another push, or the 9 SMA changing side) - **only when the human asks**; outside the pipeline, **label odds only, never a price call** | No |
 | `datakeeper` | Trade journal: detects new fills, records the logic and every agent's opinion at entry, follows up with the human, scores strategies/rules/agents - **scheduled + on request**; journal lives in the private `Trading-Model` repo, never here | No |
 
 ## Pipeline
@@ -192,6 +193,11 @@ macro-analyst ──► sector-analyst ──► fundamentals-analyst ─┐
 The `day-trader` is also **outside** the pipeline: it is standalone, used only
 when the human asks, and is the one agent exempt from the 1-30 day horizon
 (all of its trades are intraday and flat by the close).
+
+The `band-forecaster` is **outside** the pipeline too: it answers only when the
+human asks what a Prime Bands label is likely to do next. Its odds describe the
+chart's next label; they showed no price edge (2026-12-30 backtest), so they
+are never a sign-off row and never a reason for a trade.
 
 The `portfolio-manager` runs **automatically** on every portfolio analysis and
 as the **last step before every recommendation is presented**. It gives a

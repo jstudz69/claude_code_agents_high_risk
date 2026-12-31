@@ -174,6 +174,25 @@ winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 
 Report it in one short line per name: `PB 4h/1h/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
 
+## DTOsc + Super Osc pullback filter (human request 2026-12-31)
+
+Finds stocks where the 30-minute DTOsc (15/15/13/5) is stretched against the Super Osc trend
+(10/9/10/9): oversold in an uptrend for longs, overbought in a downtrend for shorts.
+`python3 tools/osc_filter.py <30minute dumps>` on `bounds: extended`, starting 6+ weeks back,
+at most 40 symbols a call (larger replies are cut off). It uses 04:00-20:00 ET, like the human's chart.
+
+| Setup | Meaning |
+|---|---|
+| FIRST | First dip since the Super Osc flipped to this side |
+| STEADY | Trend 3+ sessions old, the last two dips each bounced to a new trend high (low for shorts), and this dip holds above their lows |
+
+Stages: `turning` (K just crossed back over D), `in zone` (past 25 or 75), `close` (within 10 points).
+"Close to", "steady" and the 6-bar turn window are Claude's starting values, not the human's.
+
+**Where to look, not a reason to enter.** Backtest 2026: neither setup was reliably profitable after
+costs. STEADY longs made +1.21% a trade on 68 stocks, but -0.09% on 88 others and -0.18% with
+extended hours. The hits are unvetted candidates and still need the full team sign-off.
+
 ## Short check (every bearish candidate)
 
 | Check | Pass |

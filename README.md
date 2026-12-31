@@ -34,6 +34,7 @@ aggressive, asymmetric setups.
 | Sentiment analyst | `.claude/agents/sentiment-analyst.md` | What social media is saying: crowd stage, early or late, pump flags |
 | Technical analyst | `.claude/agents/technical-analyst.md` | Trend, levels, momentum, ATR |
 | Entry manager | `.claude/agents/entry-manager.md` | Order previews (never places orders) |
+| Report writer | `.claude/agents/report-writer.md` | Quick Book, Ticker and Sectors reports in the fixed layouts of `policy/report-templates.md` |
 | Portfolio manager (**boss**) | `.claude/agents/portfolio-manager.md` | Exposure, sizing; **binding approve / resize / veto**; exit orders; writes the **BOSS SUMMARY** shown first on every answer |
 
 Shared rules, the pipeline and the report format are in [`CLAUDE.md`](CLAUDE.md).

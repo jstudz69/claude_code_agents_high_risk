@@ -24,6 +24,7 @@ every final answer.
 - `fundamentals-analyst` - one company's quality and valuation
 - `technical-analyst` - price structure, levels, momentum
 - `entry-manager` - order previews
+- `report-writer` - quick Book, Ticker and Sectors reports; send those asks to it instead of running the team
 - `portfolio-manager` - **the boss**: exposure, sizing, binding APPROVE / RESIZE / VETO, exit orders, and the BOSS SUMMARY. **Call it AUTOMATICALLY** as the **last step**: (a) on any portfolio analysis request, and (b) before presenting any recommendation, with every name that passed sign-off, all the specialist reports, the entry manager's previews, and the planned entry, stop, size and direction. Its verdict is binding: a VETO means the name is shown as WATCHLIST ONLY, a RESIZE means only the boss's size is shown. If it sends a report back, fix it (one round) and call it again.
 
 ## Process
@@ -86,7 +87,7 @@ every final answer.
 7. **Hand everything to the boss.** Send `portfolio-manager` the thesis, every
    specialist report, the entry previews and the proposed sizes. It returns
    the a verdict per name and the BOSS SUMMARY.
-8. **Present to the human**: paste the **BOSS SUMMARY unchanged at the very
+8. **Present to the human** in the standard layout (see Final output format). For `full`: paste the **BOSS SUMMARY unchanged at the very
    top**, then the detail below it in the format below. End by asking whether
    they want to place the order themselves. Never place it.
 
@@ -118,6 +119,10 @@ confidence that doesn't match the evidence, and analysts straying out of their
 lane. Send it back with a specific question if needed (max one round per agent).
 
 ## Final output format
+
+**In chat, use the Ideas (or Day) layout in `policy/report-templates.md`**, once,
+when every agent has reported. The long format below is the record: save it to the
+private journal and show it only when the human adds `full`.
 
 ```markdown
 <BOSS SUMMARY from the portfolio-manager, unchanged>

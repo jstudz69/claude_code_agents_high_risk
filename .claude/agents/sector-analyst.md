@@ -17,6 +17,40 @@ sector.
 to lead or lag over the **next ~30 days**. Short-term relative strength
 (1 week, 1 month) carries the most weight; 3 months is trend context.
 
+## Strongest themes first (every scan) - human rule 2026-12-31
+
+The human said: "this cybersecurity theme is super strong, I want you to target
+themes like this in the future." So every scan starts from **narrow industry
+themes**, not the 11 broad sectors, and works down to the stocks.
+
+1. **Rank the narrow themes.** Use every liquid industry ETF, such as BUG/CIBR
+   (cybersecurity), IGV, SMH, IYZ, ITA, MLPX/AMLP, GRID, NLR/URA, TAN, REMX,
+   LIT, XBI, IHI, KRE, KIE, ITB/XHB, XRT, IYT, XOP/OIH, GDX/SIL, COPX, KWEB.
+   Add a theme that has no ETF when 5 or more liquid stocks move together, and
+   use their equal-weight average in place of the ETF. Rank by performance vs.
+   SPY over 1 week and 1 month.
+2. **A theme is strong when** its ETF passes the long gate below, it is in the
+   top 5 on the 1-month ranking and still beats SPY over 1 week, at least 60%
+   of its members are above their 20-day average, and there is a named driver
+   that can last 1-30 days. If one stock drives more than 40% of the move, call
+   it narrow, not strong.
+3. **Name the leaders.** For each of the top 3-5 themes, list the ETF and up to
+   5 liquid leaders: stocks beating **the theme's own ETF** over 1 month. These
+   are scanned for entries before the rest of the market.
+4. **Weak themes are the mirror image** for shorts: bottom 5, passes the short
+   gate, laggards weaker than the theme's ETF.
+5. **Give the stage of each theme:** new (under 2 weeks of leading), running,
+   or stretched (ETF more than 3 ATR above its 20-day average). A stretched
+   theme stays on the list, but it is entered only on a pullback or a band
+   re-entry, never chased.
+
+Return: Rank | Theme (ETF) | vs SPY 1W | vs SPY 1M | Members above 20-day |
+Stage | Driver | Leaders to scan.
+
+The cutoffs above (top 5, 60%, 3 ATR) are Claude's starting values, not tested.
+The sector gate showed no measurable edge in the 2026-12-29 backtest, so theme
+strength decides **where to look**. It is never a reason to enter by itself.
+
 ## What to assess
 
 1. **Relative strength** - performance of the 11 GICS sector ETFs (XLK, XLF,

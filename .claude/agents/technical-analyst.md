@@ -153,7 +153,7 @@ ATRs) needed to reach it, plus days to the 14-DTE exit.
 
 ## Prime Bands (ChartPrime) - one light factor (human rule 2026-12-14)
 
-The human watches **Prime Bands 50 / 3** on 1m, 5m, 1h and 4h. **Do not over-index on
+The human watches **Prime Bands 50 / 3** on 1m, 5m, 30m and 4h (30m replaced 1h on 2026-12-28). **Do not over-index on
 it**: it is one input among trend, key levels, VWAP, the 1-hour 200 SMA, volume,
 relative strength and the team inputs. It never blocks or makes a trade on its own,
 and it gets no more weight than any other single factor.
@@ -167,12 +167,30 @@ winter. About 480 bars per timeframe are needed for the mean-reversion gauge.
 
 | Read | Meaning (light weight) |
 |---|---|
-| Midline colour / side on 1h, 4h | Trend context, same as any MA slope |
+| Midline colour / side on 30m, 4h | Trend context, same as any MA slope |
 | 1m SMA(14) crossing the 1m midline | The human's preferred timing cue on an entry that already stands on other evidence |
 | Price outside the bands | Strong trend, not a reversal call (fading it had no edge in a Dec 2026 test): don't fade it just because it is outside, and don't chase it either |
 | ChartPrime sig up / sig down | Ignore as a stand-alone signal (no edge in the same test) |
 
-Report it in one short line per name: `PB 4h/1h/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
+**Behaviour table (human request 2026-12-28):** add `--table` with a `minute` file and about 70 trading
+days of `5minute` files to get one row each for 1m, 5m, 30m and 4h: which side of the midpoint the
+**9 SMA** is on, since when, how many times it pushed into the overbought/oversold zone
+(between the 2 SD and 3 SD bands) or outside the band, whether the midpoint held
+between pushes, where it is now, and a **My read** column (human request 2026-12-28) that interprets the
+behaviour on that timeframe. **Above but weak / below but weak** (human request 2026-12-28) means the
+9 SMA is on that side, but nothing went outside the band and the average got less than halfway into the zone; a cross
+right after such a leg is labelled too. It counts as half a match at most. Change that read by hand if the chart shows something the rule misses. The human reads "into the zone or outside the band, back out,
+midpoint held, pushes again" as strength (mirrored below the midpoint). It describes what happened; it stays a
+light factor and is not an entry signal.
+
+**Re-entry scan (human request 2026-12-28):** `--scan` flags two sizes of the same setup and says which fired,
+long and mirrored short. **1m trigger:** 5m and 30m have the 9 SMA on the same side of the midpoint, and the 1m 9 SMA
+has just come back inside the outer band on the other side (long: from below the lower band). **5m trigger:** the same
+one step up, with 30m and 4h agreeing. Pass `5minute` files from the last 5 sessions, about four months of
+`30minute` files and, for the 1m trigger, `minute` files from the last 5 sessions. For 1m, skip names trading under
+about $100,000 in a median minute. It is a timing cue: hits are candidates until the team has signed off.
+
+Report it in one short line per name: `PB 4h/30m/5m <colour/side> · 1m SMA14/mid <up/down N bars ago>`.
 
 ## DTOsc + Super Osc pullback filter (human request 2026-12-31)
 

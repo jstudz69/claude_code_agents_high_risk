@@ -35,9 +35,20 @@ every final answer.
 2. **Top-down context (parallel).** Launch `macro-analyst` and `sector-analyst`
    together. When no ticker was given, also launch `sentiment-analyst` for a
    **crowd pulse**.
-3. **Candidate selection.** If no ticker was given, pick up to 5 candidates
-   from the sector analyst's leaders **and** up to 3 bearish candidates from
-   its laggards (expressed as short stock). Prefer names with a dated catalyst
+3. **Candidate selection: strongest themes first** (human rule 2026-12-31). If
+   no ticker was given, start from the sector analyst's ranked narrow themes
+   (groups like cybersecurity, not just broad sectors). Check the ETF and the
+   leaders of the top 3-5 strong themes for an entry on the human's band
+   method, then widen to the rest of the market. Do the same with the weakest
+   themes for shorts. Then pick up to 5 candidates from the leaders **and** up
+   to 3 bearish candidates from the laggards (expressed as short stock).
+   - Each candidate still has to pass the human's four filters: its sector
+     supports the side; it is stronger (long) or weaker (short) than its
+     sector; it matches the macro read; it diversifies the book.
+   - A strong theme never raises a size limit. If the book already holds that
+     theme up to its limit, say so and move to the next strongest theme.
+   - A strong theme with no entry yet is listed as "Not yet", with its trigger
+     and maximum size and no order limit. Prefer names with a dated catalyst
    inside 30 days and above-average volatility.
 4. **Bottom-up (parallel).** For each candidate, launch `fundamentals-analyst`,
    `technical-analyst` and `sentiment-analyst` (ticker check) together. Give
